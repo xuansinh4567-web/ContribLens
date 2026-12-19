@@ -1,6 +1,6 @@
 package com.contriblens.core.ast;
 
-/** Loại của một đơn vị thay đổi trong code Java. */
+/** Loại của một đơn vị thay đổi trong code có cây cú pháp (Java, JavaScript, TypeScript, CSS). */
 public enum UnitKind {
     /** Câu lệnh trong thân hàm. */
     LOGIC("logic"),
@@ -16,9 +16,15 @@ public enum UnitKind {
     MOVED("chỉ di chuyển"),
     /** Thay đổi đã được giải thích bằng refactoring (vd. sửa mọi chỗ gọi sau khi đổi tên hàm). */
     REFACTORING("do refactoring"),
+    /** Phần tử JSX (thẻ giao diện), không tính thuộc tính giao diện. */
+    MARKUP("giao diện (thẻ)"),
+    /** Chỉ đổi cách trình bày: thuộc tính className, style, sx… của JSX, hoặc khai báo CSS. */
+    STYLE("trình bày (style)"),
+    /** Giá trị hằng trong object hay mảng ở ngoài hàm (cấu hình, bản dịch, dữ liệu mẫu). */
+    DATA("dữ liệu hằng"),
     /** Import hoặc khai báo package. */
     IMPORT("import"),
-    /** Javadoc. */
+    /** Javadoc, hoặc JSDoc trong JavaScript/TypeScript. */
     JAVADOC("javadoc");
 
     private final String label;

@@ -16,13 +16,17 @@ import com.contriblens.core.ast.UnitKind;
  * @param docLine mỗi dòng tài liệu (README, *.md)
  * @param refactoring mỗi refactoring (đổi tên, di chuyển) RefactoringMiner tìm thấy
  * @param refactoringCapPerCommit tối đa điểm refactoring cho một commit
+ * @param markup mỗi phần tử JSX thêm, xóa hoặc sửa
+ * @param style mỗi thuộc tính giao diện JSX (className, style, sx…) hoặc khai báo CSS
+ * @param data mỗi giá trị hằng trong object, mảng ở ngoài hàm (cấu hình, bản dịch, dữ liệu mẫu)
  */
 public record Weights(double logic, double structure, double boilerplate, double testWithoutAssert,
                       double duplicate, double javadoc, double otherCodeLine, double configLine,
-                      double docLine, double refactoring, double refactoringCapPerCommit) {
+                      double docLine, double refactoring, double refactoringCapPerCommit,
+                      double markup, double style, double data) {
 
     public static Weights defaults() {
-        return new Weights(1.0, 0.5, 0.1, 0.1, 0.1, 1.0, 0.5, 0.2, 0.2, 1.0, 10.0);
+        return new Weights(1.0, 0.5, 0.1, 0.1, 0.1, 1.0, 0.5, 0.2, 0.2, 1.0, 10.0, 0.5, 0.1, 0.05);
     }
 
     /** Trọng số của một đơn vị code; Javadoc được tính riêng vào chiều Tài liệu. */
@@ -34,6 +38,9 @@ public record Weights(double logic, double structure, double boilerplate, double
             case TEST_WITHOUT_ASSERT -> testWithoutAssert;
             case DUPLICATE -> duplicate;
             case JAVADOC -> javadoc;
+            case MARKUP -> markup;
+            case STYLE -> style;
+            case DATA -> data;
             case MOVED, REFACTORING, IMPORT -> 0;
         };
     }

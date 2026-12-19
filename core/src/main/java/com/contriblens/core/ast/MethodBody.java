@@ -3,9 +3,9 @@ package com.contriblens.core.ast;
 import com.github.gumtreediff.tree.Tree;
 
 /**
- * Một method có thân, mới thêm hoặc bị xóa trong một file.
+ * Một method Java hoặc một hàm có tên trong JavaScript/TypeScript, có thân, mới thêm hoặc bị xóa trong một file.
  *
- * @param owner {@code Class.method}
+ * @param owner {@code Class.method}, hoặc {@code Component.handleSubmit} với JavaScript
  * @param hash dấu vân tay của tham số và thân method: không gồm tên method, không phụ thuộc khoảng trắng,
  *             comment hay tên tham số và biến cục bộ (đổi tên biến rồi chép vẫn bị nhận ra)
  * @param statements số câu lệnh trong thân
@@ -44,7 +44,7 @@ public record MethodBody(String owner, long hash, int statements) {
     }
 
     /** FNV-1a 64 bit. */
-    private static long mix(long h, String s) {
+    static long mix(long h, String s) {
         for (int i = 0; i < s.length(); i++) {
             h ^= s.charAt(i);
             h *= 0x100000001b3L;

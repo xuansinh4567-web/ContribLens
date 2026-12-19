@@ -7,8 +7,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ScoringTest {
@@ -63,23 +65,42 @@ class ScoringTest {
     @Test
     void otherFilesAreScoredByNormalizedLines() throws Exception {
         try (TestRepo t = TestRepo.init(dir)) {
-            t.write("web/Cart.jsx", "export function Cart() {\n\n  return <div>cart</div>;\n}\n")
-                    .write("web/Cart.test.jsx", "test('cart', () => {\n  expect(1).toBe(1);\n});\n")
+            t.write("web/Cart.vue", "<template>\n\n  <div>cart</div>\n</template>\n")
+                    .write("web/Cart.test.vue", "<script>\n  test(1);\n</script>\n")
                     .write("README.md", "# Shop\n\nRun it.\n")
                     .write("pom.xml", "<project>\n</project>\n")
                     .write("web/package-lock.json", "{\n}\n".repeat(30))
                     .commit("An", "an@x.vn", "web");
-            t.write("web/Cart.jsx", "export function Cart() {\n\n    return <div>cart</div>;\n}\n")
+            t.write("web/Cart.vue", "<template>\n\n    <div>cart</div>\n</template>\n")
                     .commit("Binh", "binh@x.vn", "indent");
             AnalysisReport r = new Analyzer(options).analyze(dir);
 
             Contribution an = r.member("an@x.vn").orElseThrow().contribution();
-            assertEquals(3 * 0.5 + 2 * 0.2, an.volume(), 1e-9, "3 dòng JSX không trống + 2 dòng pom");
+            assertEquals(3 * 0.5 + 2 * 0.2, an.volume(), 1e-9, "3 dòng Vue không trống + 2 dòng pom");
             assertEquals(3 * 0.5, an.tests(), 1e-9);
             assertEquals(2 * 0.2, an.docs(), 1e-9);
-            FileReport jsx = r.commits().get(0).files().stream().filter(f -> f.path().equals("web/Cart.jsx")).findFirst().orElseThrow();
-            assertTrue(jsx.rough());
+            FileReport vue = r.commits().get(0).files().stream().filter(f -> f.path().equals("web/Cart.vue")).findFirst().orElseThrow();
+            assertTrue(vue.rough());
             assertEquals(0, r.member("binh@x.vn").orElseThrow().contribution().total(), 1e-9, "chỉ đổi thụt lề");
+        }
+    }
+
+    @Test
+    void javaScriptIsScoredBySyntaxAndPrettierIsFree() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write("web/src/Cart.jsx", "export function Cart({ items }) {\n  if (!items.length) return null\n"
+                    + "  return <div className='cart'>{items.length}</div>\n}\n")
+                    .commit("An", "an@x.vn", "cart");
+            t.write("web/src/Cart.jsx", "export function Cart({ items }) {\n  if (!items.length) return null;\n"
+                    + "  return (\n    <div className=\"cart\">\n      {items.length}\n    </div>\n  );\n}\n")
+                    .commit("Binh", "binh@x.vn", "prettier");
+            AnalysisReport r = new Analyzer(options).analyze(dir);
+
+            FileReport jsx = r.commits().get(0).files().get(0);
+            assertFalse(jsx.rough());
+            assertEquals(Map.of(UnitKind.STRUCTURE, 1, UnitKind.LOGIC, 3, UnitKind.MARKUP, 1, UnitKind.STYLE, 1), jsx.units());
+            assertEquals(0.5 + 3 + 0.5 + 0.1, r.member("an@x.vn").orElseThrow().contribution().volume(), 1e-9);
+            assertEquals(0, r.member("binh@x.vn").orElseThrow().contribution().total(), 1e-9, "chỉ chạy Prettier");
         }
     }
 

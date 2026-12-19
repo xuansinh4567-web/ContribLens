@@ -54,11 +54,11 @@ public final class JavaDiffer {
     record Touch(Tree anchor, boolean inDst, boolean renameOnly) {
     }
 
-    public JavaFileDiff diff(String before, String after) {
+    public FileDiff diff(String before, String after) {
         return diff(before, after, false, Renames.NONE);
     }
 
-    public JavaFileDiff diff(String before, String after, boolean testFile) {
+    public FileDiff diff(String before, String after, boolean testFile) {
         return diff(before, after, testFile, Renames.NONE);
     }
 
@@ -67,14 +67,14 @@ public final class JavaDiffer {
      *                 {@link UnitKind#TEST_WITHOUT_ASSERT}
      * @param renames các cặp đổi tên đã biết; chỗ chỉ đổi theo các cặp này được đánh dấu {@link UnitKind#REFACTORING}
      */
-    public JavaFileDiff diff(String before, String after, boolean testFile, Renames renames) {
+    public FileDiff diff(String before, String after, boolean testFile, Renames renames) {
         Tree src;
         Tree dst;
         try {
             src = parse(before);
             dst = parse(after);
         } catch (Exception | StackOverflowError e) {
-            return new JavaFileDiff(List.of(), 0, true, List.of(), List.of());
+            return new FileDiff(List.of(), 0, true, List.of(), List.of());
         }
         MappingStore mappings = Matchers.getInstance().getMatcher().match(src, dst);
         EditScript script = new SimplifiedChawatheScriptGenerator().computeActions(mappings);
@@ -110,7 +110,7 @@ public final class JavaDiffer {
             UnitKind kind = t.renameOnly() ? UnitKind.REFACTORING : classify(t.anchor(), testFile);
             units.add(new ChangeUnit(kind, t.anchor().getType().name, owner(t.anchor())));
         }
-        return new JavaFileDiff(units, moves, false, methods(dst, mappings::isDstMapped), methods(src, mappings::isSrcMapped));
+        return new FileDiff(units, moves, false, methods(dst, mappings::isDstMapped), methods(src, mappings::isSrcMapped));
     }
 
     /** Các method có ở một phía mà không ghép được với phía kia: method mới thêm hoặc bị xóa. */

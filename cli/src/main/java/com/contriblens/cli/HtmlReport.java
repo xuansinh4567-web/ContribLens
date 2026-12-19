@@ -277,8 +277,11 @@ final class HtmlReport {
         row(h, "Hàm chép lại thân hàm đã có (từ 3 câu lệnh)", w.duplicate());
         row(h, "Code chỉ di chuyển, import, chỗ sửa chỉ do đổi tên", 0);
         row(h, "Mỗi refactoring đổi tên hoặc di chuyển (tối đa " + num(w.refactoringCapPerCommit()) + " mỗi commit)", w.refactoring());
-        row(h, "Mỗi khối Javadoc (chiều Tài liệu)", w.javadoc());
-        row(h, "Mỗi dòng code không phải Java (phân tích thô)", w.otherCodeLine());
+        row(h, "Phần tử JSX (thẻ giao diện)", w.markup());
+        row(h, "Thuộc tính trình bày JSX (className, style, sx…) hoặc khai báo CSS", w.style());
+        row(h, "Giá trị hằng trong object, mảng ngoài hàm (cấu hình, bản dịch, dữ liệu mẫu)", w.data());
+        row(h, "Mỗi khối Javadoc/JSDoc (chiều Tài liệu)", w.javadoc());
+        row(h, "Mỗi dòng code chưa có cây cú pháp (phân tích thô)", w.otherCodeLine());
         row(h, "Mỗi dòng file cấu hình", w.configLine());
         row(h, "Mỗi dòng tài liệu", w.docLine());
         h.append("</tbody>\n</table>\n<p class=\"small\">Commit và commit revert nó triệt tiêu nhau. Commit có <code>Co-authored-by</code> được chia đều.</p>\n");

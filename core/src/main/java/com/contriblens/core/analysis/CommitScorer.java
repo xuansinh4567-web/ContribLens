@@ -1,9 +1,11 @@
 package com.contriblens.core.analysis;
 
 import com.contriblens.core.ast.JavaDiffer;
-import com.contriblens.core.ast.JavaFileDiff;
+import com.contriblens.core.ast.FileDiff;
 import com.contriblens.core.ast.MethodBody;
 import com.contriblens.core.ast.Renames;
+import com.contriblens.core.ast.ScriptDiffer;
+import com.contriblens.core.ast.SyntaxLanguage;
 import com.contriblens.core.ast.UnitKind;
 import com.contriblens.core.filter.FileClassifier;
 import com.contriblens.core.filter.FileKind;
@@ -35,6 +37,7 @@ final class CommitScorer {
     private final RefactoringDetector refactorings;
     private long refactoringNanos;
     private final JavaDiffer differ = new JavaDiffer();
+    private final ScriptDiffer scriptDiffer = new ScriptDiffer();
     private final Set<Long> knownBodies = new HashSet<>();
 
     /**
@@ -47,28 +50,42 @@ final class CommitScorer {
         this.refactorings = refactorings;
     }
 
-    /** Kết quả chấm một commit. */
     /** Tổng thời gian đã dành cho RefactoringMiner, tính bằng giây. */
     double refactoringSeconds() {
         return refactoringNanos / 1e9;
     }
 
+    /** Kết quả chấm một commit. */
     record Scored(List<FileReport> files, Contribution contribution, List<String> reasons, List<String> refactorings) {
     }
 
-    /** Một file Java đang chờ chấm. */
-    private record JavaFile(FileChange change, FileClassifier.FileClass fc, String before, String after) {
+    /**
+     * Một file có cây cú pháp đang chờ chấm.
+     *
+     * @param language ngôn ngữ ngoài Java, hoặc {@code null} với file Java
+     */
+    private record SyntaxFile(FileChange change, FileClassifier.FileClass fc, SyntaxLanguage language,
+                            String before, String after) {
+        boolean java() {
+            return language == null;
+        }
+
+        boolean test() {
+            return fc.kind().isTest();
+        }
     }
 
     Scored score(CommitInfo c) {
         List<String> reasons = new ArrayList<>();
         Map<FileChange, FileReport> done = new LinkedHashMap<>();
-        List<JavaFile> java = new ArrayList<>();
+        List<SyntaxFile> java = new ArrayList<>();
         for (FileChange f : c.changes()) {
             FileClassifier.FileClass fc = classify(f);
             boolean isJava = fc.kind() == FileKind.JAVA || fc.kind() == FileKind.JAVA_TEST;
-            if (isJava) {
-                java.add(new JavaFile(f, fc, repo.read(f.oldBlob()), repo.read(f.newBlob())));
+            SyntaxLanguage language = fc.kind() == FileKind.OTHER_CODE || fc.kind() == FileKind.OTHER_TEST
+                    ? SyntaxLanguage.forPath(f.path()).orElse(null) : null;
+            if (isJava || language != null) {
+                java.add(new SyntaxFile(f, fc, language, repo.read(f.oldBlob()), repo.read(f.newBlob())));
                 done.put(f, null); // giữ thứ tự file
             } else {
                 done.put(f, scoreByLines(f, fc, false));
@@ -77,10 +94,13 @@ final class CommitScorer {
 
         // Refactoring: chỉ đưa file Java đã đổi vào RefactoringMiner.
         RefactoringDetector.Result found = RefactoringDetector.Result.NONE;
-        if (refactorings != null && !c.isMerge() && !java.isEmpty()) {
+        if (refactorings != null && !c.isMerge() && java.stream().anyMatch(SyntaxFile::java)) {
             Map<String, String> before = new LinkedHashMap<>();
             Map<String, String> after = new LinkedHashMap<>();
-            for (JavaFile j : java) {
+            for (SyntaxFile j : java) {
+                if (!j.java()) {
+                    continue;
+                }
                 if (j.change().oldPath() != null) before.put(j.change().oldPath(), j.before());
                 if (j.change().newPath() != null) after.put(j.change().newPath(), j.after());
             }
@@ -93,11 +113,13 @@ final class CommitScorer {
         }
         Renames renames = found.renames();
 
-        // Diff AST từng file Java.
-        Map<JavaFile, JavaFileDiff> diffs = new LinkedHashMap<>();
+        // Diff cây cú pháp từng file (Java, JavaScript, TypeScript, CSS).
+        Map<SyntaxFile, FileDiff> diffs = new LinkedHashMap<>();
         Set<Long> removedHere = new HashSet<>();
-        for (JavaFile j : java) {
-            JavaFileDiff d = differ.diff(j.before(), j.after(), j.fc().kind() == FileKind.JAVA_TEST, renames);
+        for (SyntaxFile j : java) {
+            FileDiff d = j.java()
+                    ? differ.diff(j.before(), j.after(), j.test(), renames)
+                    : scriptDiffer.diff(j.language(), j.before(), j.after(), j.test());
             diffs.put(j, d);
             d.removedMethods().forEach(m -> removedHere.add(m.hash()));
         }
@@ -108,7 +130,7 @@ final class CommitScorer {
         Set<String> movedNames = new LinkedHashSet<>();
         Set<String> duplicatedNames = new LinkedHashSet<>();
         for (var e : diffs.entrySet()) {
-            JavaFileDiff d = e.getValue();
+            FileDiff d = e.getValue();
             Set<String> moved = new HashSet<>();
             Set<String> duplicated = new HashSet<>();
             for (MethodBody m : d.addedMethods()) {
@@ -131,7 +153,7 @@ final class CommitScorer {
         diffs.values().forEach(d -> d.addedMethods().forEach(m -> knownBodies.add(m.hash())));
 
         for (var e : diffs.entrySet()) {
-            done.put(e.getKey().change(), scoreJava(e.getKey(), e.getValue()));
+            done.put(e.getKey().change(), scoreSyntax(e.getKey(), e.getValue()));
         }
 
         List<FileReport> files = new ArrayList<>(done.values());
@@ -164,7 +186,7 @@ final class CommitScorer {
         return fc;
     }
 
-    private FileReport scoreJava(JavaFile j, JavaFileDiff d) {
+    private FileReport scoreSyntax(SyntaxFile j, FileDiff d) {
         if (d.parseFailed()) {
             return scoreByLines(j.change(), j.fc(), true);
         }
@@ -176,7 +198,7 @@ final class CommitScorer {
             }
         }
         double docs = weights.javadoc() * counts.getOrDefault(UnitKind.JAVADOC, 0);
-        boolean test = j.fc().kind() == FileKind.JAVA_TEST;
+        boolean test = j.test();
         Contribution c = test ? new Contribution(0, code, docs) : new Contribution(code, 0, docs);
         FileChange f = j.change();
         return new FileReport(f.path(), oldPath(f), j.fc().kind(), null, f.linesAdded(), f.linesDeleted(),

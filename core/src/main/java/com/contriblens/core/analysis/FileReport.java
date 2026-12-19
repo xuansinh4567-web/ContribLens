@@ -9,10 +9,10 @@ import java.util.Map;
 /**
  * Một file trong một commit và cách nó được đo.
  *
- * @param units số đơn vị thay đổi theo loại (chỉ file Java)
- * @param normalizedLines số dòng thêm/xóa không tính dòng trống và dòng chỉ đổi khoảng trắng (file không phải Java)
+ * @param units số đơn vị thay đổi theo loại (file có cây cú pháp: Java, JavaScript, TypeScript, CSS)
+ * @param normalizedLines số dòng thêm/xóa không tính dòng trống và dòng chỉ đổi khoảng trắng (file đếm theo dòng)
  * @param rough điểm tính theo dòng ("phân tích thô"), không theo AST
- * @param parseFailed file Java không dựng được AST nên được tính như file thô
+ * @param parseFailed file có cú pháp lỗi nên được tính như file thô
  */
 public record FileReport(String path, String oldPath, FileKind kind, IgnoreReason ignoreReason,
                          int linesAdded, int linesDeleted, Map<UnitKind, Integer> units, int normalizedLines,

@@ -44,7 +44,7 @@ class JavaDifferTest {
         String reformatted = BASE.replace("    ", "\t").replace(") {", ")\n{").replace("\n\n", "\n\n\n")
                 .replace("/** Tổng tiền. */", "/**   Tổng\n     *  tiền. */")
                 .replace("int sum = 0;", "int sum = 0; // bắt đầu từ 0");
-        JavaFileDiff d = differ.diff(BASE, reformatted);
+        FileDiff d = differ.diff(BASE, reformatted);
         assertFalse(d.parseFailed());
         assertEquals(List.of(), d.units());
     }
@@ -52,7 +52,7 @@ class JavaDifferTest {
     @Test
     void modifiedStatementCountsOnceEvenAcrossLines() {
         String changed = BASE.replace("sum += p;", "sum += p\n                        * 2;");
-        JavaFileDiff d = differ.diff(BASE, changed);
+        FileDiff d = differ.diff(BASE, changed);
         assertEquals(1, d.units().size());
         ChangeUnit u = d.units().get(0);
         assertEquals(UnitKind.LOGIC, u.kind());
@@ -76,7 +76,7 @@ class JavaDifferTest {
                     }
                 }
                 """);
-        JavaFileDiff d = differ.diff(BASE, changed);
+        FileDiff d = differ.diff(BASE, changed);
         assertEquals(1, d.count(UnitKind.STRUCTURE));
         assertEquals(5, d.count(UnitKind.LOGIC)); // khai báo biến, for, if, gán, return
         assertTrue(d.units().stream().allMatch(u -> u.owner().equals("Cart.max")));
@@ -89,7 +89,7 @@ class JavaDifferTest {
                             sum += p;
                         }
                 """, "");
-        JavaFileDiff d = differ.diff(BASE, changed);
+        FileDiff d = differ.diff(BASE, changed);
         assertEquals(2, d.count(UnitKind.LOGIC));
     }
 
@@ -97,7 +97,7 @@ class JavaDifferTest {
     void importsAndJavadocAreSeparated() {
         String changed = BASE.replace("import java.util.List;", "import java.util.List;\nimport java.util.Map;")
                 .replace("/** Tổng tiền. */", "/** Tổng tiền, tính bằng đồng. */");
-        JavaFileDiff d = differ.diff(BASE, changed);
+        FileDiff d = differ.diff(BASE, changed);
         assertEquals(1, d.count(UnitKind.IMPORT));
         assertEquals(1, d.count(UnitKind.JAVADOC));
         assertEquals(2, d.units().size());
@@ -109,14 +109,14 @@ class JavaDifferTest {
         String moved = withHelper.replace("\n    int zero() {\n        return 0;\n    }\n", "")
                 .replace("    private final List<Integer> prices;\n",
                         "    private final List<Integer> prices;\n\n    int zero() {\n        return 0;\n    }\n");
-        JavaFileDiff d = differ.diff(withHelper, moved);
+        FileDiff d = differ.diff(withHelper, moved);
         assertEquals(List.of(), d.units());
         assertTrue(d.moves() > 0);
     }
 
     @Test
     void newAndDeletedFilesCountEverything() {
-        JavaFileDiff added = differ.diff("", BASE);
+        FileDiff added = differ.diff("", BASE);
         assertEquals(3, added.count(UnitKind.STRUCTURE)); // class, field, total
         assertEquals(2, added.count(UnitKind.BOILERPLATE)); // constructor chỉ gán field
         assertEquals(4, added.count(UnitKind.LOGIC));
@@ -154,7 +154,7 @@ class JavaDifferTest {
                     }
                 }
                 """;
-        JavaFileDiff d = differ.diff(before, after);
+        FileDiff d = differ.diff(before, after);
         assertEquals(2, d.count(UnitKind.STRUCTURE), "field age và hàm isAdult");
         assertEquals(9, d.count(UnitKind.BOILERPLATE), "4 hàm + 5 câu lệnh");
         assertEquals(1, d.count(UnitKind.LOGIC), "isAdult có tính toán nên không phải getter");
@@ -181,7 +181,7 @@ class JavaDifferTest {
                     }
                 }
                 """;
-        JavaFileDiff asTest = differ.diff("", after, true);
+        FileDiff asTest = differ.diff("", after, true);
         assertEquals(3, asTest.count(UnitKind.TEST_WITHOUT_ASSERT));
         assertTrue(asTest.units().stream().filter(u -> u.kind() == UnitKind.TEST_WITHOUT_ASSERT)
                 .allMatch(u -> u.owner().equals("CartTest.totalRuns")));
@@ -190,7 +190,7 @@ class JavaDifferTest {
 
     @Test
     void brokenSourceIsReportedNotThrown() {
-        JavaFileDiff d = differ.diff("class A {", "class A { void f( { }");
+        FileDiff d = differ.diff("class A {", "class A { void f( { }");
         assertNotNull(d);
     }
 }

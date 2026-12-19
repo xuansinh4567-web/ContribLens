@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Kết quả so sánh hai phiên bản của một file Java.
+ * Kết quả so sánh hai phiên bản của một file có cây cú pháp (Java, JavaScript, TypeScript, CSS).
  *
  * @param units các đơn vị thay đổi, mỗi câu lệnh hoặc khai báo xuất hiện một lần
  * @param moves số lần GumTree thấy một khối code chỉ đổi vị trí trong file
@@ -15,14 +15,15 @@ import java.util.Set;
  * @param addedMethods method có thân xuất hiện ở bản mới mà không có ở bản cũ
  * @param removedMethods method có thân ở bản cũ mà không còn ở bản mới
  */
-public record JavaFileDiff(List<ChangeUnit> units, int moves, boolean parseFailed,
+public record FileDiff(List<ChangeUnit> units, int moves, boolean parseFailed,
                            List<MethodBody> addedMethods, List<MethodBody> removedMethods) {
 
     /** Loại đơn vị có thể bị hạ xuống "chỉ di chuyển" hoặc "nhân bản". */
     private static final Set<UnitKind> CODE = EnumSet.of(
-            UnitKind.LOGIC, UnitKind.STRUCTURE, UnitKind.BOILERPLATE, UnitKind.TEST_WITHOUT_ASSERT);
+            UnitKind.LOGIC, UnitKind.STRUCTURE, UnitKind.BOILERPLATE, UnitKind.TEST_WITHOUT_ASSERT,
+            UnitKind.MARKUP, UnitKind.STYLE, UnitKind.DATA);
 
-    public JavaFileDiff {
+    public FileDiff {
         units = List.copyOf(units);
         addedMethods = List.copyOf(addedMethods);
         removedMethods = List.copyOf(removedMethods);
@@ -44,15 +45,28 @@ public record JavaFileDiff(List<ChangeUnit> units, int moves, boolean parseFaile
      * Đổi loại các đơn vị code thuộc những method trong {@code owners} thành {@code kind}.
      * Với {@link UnitKind#MOVED}, Javadoc của method cũng đi theo.
      */
-    public JavaFileDiff reclassify(Set<String> owners, UnitKind kind) {
+    public FileDiff reclassify(Set<String> owners, UnitKind kind) {
         if (owners.isEmpty()) {
             return this;
         }
         List<ChangeUnit> changed = units.stream()
-                .map(u -> owners.contains(u.owner())
+                .map(u -> ownedBy(u.owner(), owners)
                         && (CODE.contains(u.kind()) || (kind == UnitKind.MOVED && u.kind() == UnitKind.JAVADOC))
                         ? new ChangeUnit(kind, u.nodeType(), u.owner()) : u)
                 .toList();
-        return new JavaFileDiff(changed, moves, parseFailed, addedMethods, removedMethods);
+        return new FileDiff(changed, moves, parseFailed, addedMethods, removedMethods);
+    }
+
+    /** Đơn vị thuộc một trong các hàm đã cho, kể cả hàm lồng bên trong nó (vd. handler trong component). */
+    private static boolean ownedBy(String owner, Set<String> owners) {
+        if (owners.contains(owner)) {
+            return true;
+        }
+        for (int i = owner.lastIndexOf('.'); i > 0; i = owner.lastIndexOf('.', i - 1)) {
+            if (owners.contains(owner.substring(0, i))) {
+                return true;
+            }
+        }
+        return false;
     }
 }
