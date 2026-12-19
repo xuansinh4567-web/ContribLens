@@ -51,8 +51,11 @@ public final class IdentityResolver {
         Map<String, Boolean> declared = new HashMap<>();
         for (Person p : frequency.keySet()) {
             Optional<String> alias = aliases.memberFor(p);
+            Optional<String> agent = AiAgents.agentOf(p);
             String key;
-            if (alias.isPresent()) {
+            if (agent.isPresent() && alias.isEmpty()) {
+                key = "ai:" + agent.get(); // mọi phiên bản của cùng một trợ lý là một
+            } else if (alias.isPresent()) {
                 key = "alias:" + alias.get();
             } else {
                 String email = p.email().toLowerCase(Locale.ROOT);
@@ -70,7 +73,7 @@ public final class IdentityResolver {
             for (Person p : frequency.keySet()) {
                 String key = keyOf.get(p);
                 String name = normalizeName(p.name());
-                if (declared.get(key) || name.isEmpty()) {
+                if (declared.get(key) || name.isEmpty() || key.startsWith("ai:")) {
                     continue;
                 }
                 String first = firstKeyByName.putIfAbsent(name, key);
@@ -88,12 +91,14 @@ public final class IdentityResolver {
         }
         for (var g : groups.entrySet()) {
             String key = g.getKey();
+            boolean ai = key.startsWith("ai:");
             String display = key.startsWith("alias:") ? key.substring("alias:".length())
+                    : ai ? key.substring("ai:".length())
                     : g.getValue().stream()
                       .max(Comparator.<Person>comparingInt(frequency::get).thenComparing(p -> -p.name().length()))
                       .map(Person::name).filter(n -> !n.isEmpty()).orElse(key);
-            boolean bot = g.getValue().stream().allMatch(IdentityResolver::looksLikeBot);
-            Member m = new Member(key, display, bot);
+            boolean bot = ai || g.getValue().stream().allMatch(IdentityResolver::looksLikeBot);
+            Member m = new Member(key, display, bot, ai);
             r.identities.put(m, new LinkedHashSet<>(g.getValue()));
             g.getValue().forEach(p -> r.byPerson.put(p, m));
         }
@@ -114,8 +119,12 @@ public final class IdentityResolver {
         if (m != null) {
             return m;
         }
+        Optional<String> agent = AiAgents.agentOf(p);
+        if (agent.isPresent()) {
+            return new Member("ai:" + agent.get(), agent.get(), true, true);
+        }
         String email = p.email().toLowerCase(Locale.ROOT);
-        return new Member(email.isEmpty() ? "name:" + normalizeName(p.name()) : email, p.name(), looksLikeBot(p));
+        return new Member(email.isEmpty() ? "name:" + normalizeName(p.name()) : email, p.name(), looksLikeBot(p), false);
     }
 
     /** Thành viên và các danh tính đã được gộp vào. */

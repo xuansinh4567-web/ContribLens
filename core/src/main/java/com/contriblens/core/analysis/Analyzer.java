@@ -6,6 +6,7 @@ import com.contriblens.core.git.CommitInfo;
 import com.contriblens.core.git.GitBlame;
 import com.contriblens.core.git.GitRepository;
 import com.contriblens.core.git.Person;
+import com.contriblens.core.identity.AiAgents;
 import com.contriblens.core.identity.CoAuthors;
 import com.contriblens.core.identity.IdentityResolver;
 import com.contriblens.core.identity.Member;
@@ -45,21 +46,43 @@ public final class Analyzer {
             CommitScorer scorer = new CommitScorer(repo, classifier, options.weights(),
                     options.refactorings() ? new RefactoringDetector() : null);
             List<CommitReport> commits = new ArrayList<>();
+            Map<String, String> aiConfig = new java.util.LinkedHashMap<>(); // gốc cấu hình AI → ai thêm, khi nào
             for (CommitInfo c : history) {
                 Member author = identities.resolve(c.author());
-                List<String> coAuthors = CoAuthors.parse(c.message()).stream()
-                        .map(identities::resolve).map(Member::id)
+                List<Person> coPeople = CoAuthors.parse(c.message());
+                // Trợ lý AI đồng tác giả không được chia điểm: commit được đánh dấu "có AI" thay vào đó.
+                List<String> coAuthors = coPeople.stream()
+                        .map(identities::resolve).filter(m -> !m.ai()).map(Member::id)
                         .filter(id -> !id.equals(author.id())).distinct().toList();
+                List<String> agents = List.copyOf(AiAgents.inCommit(c.author(), coPeople, c.message()));
 
                 CommitScorer.Scored scored = scorer.score(c);
                 commits.add(new CommitReport(c.sha(), author.id(), coAuthors, c.authoredAt(), c.subject(),
                         c.isMerge(), options.inWindow(c.authoredAt()), scored.files(), scored.contribution(),
-                        scored.reasons(), scored.refactorings()));
+                        scored.reasons(), scored.refactorings(), agents));
+                for (var change : c.changes()) {
+                    if (change.newPath() != null) {
+                        AiAgents.configRoot(change.newPath()).ifPresent(root -> aiConfig.putIfAbsent(root,
+                                author.displayName() + " ngày " + java.time.LocalDate.ofInstant(c.authoredAt(),
+                                        java.time.ZoneId.systemDefault()) + " (commit " + c.shortSha() + ")"));
+                    }
+                }
+            }
+            boolean anyAi = commits.stream().anyMatch(c -> !c.aiAgents().isEmpty());
+            if (!aiConfig.isEmpty()) {
+                notes.add("Repo có file cấu hình trợ lý AI, dấu hiệu nhóm có dùng AI khi viết code: "
+                        + aiConfig.entrySet().stream().map(e -> e.getKey() + " (thêm bởi " + e.getValue() + ")")
+                        .collect(java.util.stream.Collectors.joining("; ")) + ".");
+            }
+            if (!anyAi) {
+                notes.add("Không commit nào có dấu vết trợ lý AI (tác giả, Co-authored-by hay dòng \"Generated with\"). "
+                        + "Điều này không chứng minh nhóm không dùng AI: dấu vết chỉ có khi công cụ AI tự ghi và không bị xóa.");
             }
             Reverts.apply(commits, history);
 
             Map<String, long[]> baseline = new HashMap<>(); // commits, lines, blame lines
             Map<String, Contribution> contributions = new HashMap<>();
+            Map<String, Contribution> aiAssisted = new HashMap<>();
             for (CommitReport report : commits) {
                 if (report.inWindow() && !report.merge()) {
                     long[] b = baseline.computeIfAbsent(report.memberId(), k -> new long[3]);
@@ -69,6 +92,9 @@ public final class Analyzer {
                     Contribution share = report.contribution().times(1.0 / credited.size());
                     for (String id : credited) {
                         contributions.merge(id, share, Contribution::plus);
+                        if (!report.aiAgents().isEmpty()) {
+                            aiAssisted.merge(id, share, Contribution::plus);
+                        }
                     }
                 }
             }
@@ -106,6 +132,7 @@ public final class Analyzer {
                 long[] b = baseline.getOrDefault(e.getKey().id(), new long[3]);
                 members.add(new MemberReport(e.getKey(), List.copyOf(e.getValue()), new Baselines(b[0], b[1], b[2]),
                         contributions.getOrDefault(e.getKey().id(), Contribution.ZERO),
+                        aiAssisted.getOrDefault(e.getKey().id(), Contribution.ZERO),
                         surviving.getOrDefault(e.getKey().id(), 0L)));
             }
             return new AnalysisReport(AnalysisReport.ALGORITHM_VERSION, options.weights(), repoDir.toAbsolutePath().normalize().toString(),

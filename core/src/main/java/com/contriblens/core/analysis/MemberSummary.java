@@ -14,11 +14,13 @@ import java.util.List;
  * @param survivalPct ContribLens: dòng code còn sống ở HEAD
  * @param testsPct ContribLens: kiểm thử
  * @param docsPct ContribLens: tài liệu
+ * @param aiAssistedPct phần trăm điểm của chính người này đến từ commit có dấu vết trợ lý AI;
+ *                      0 không có nghĩa là không dùng AI, chỉ là không thấy dấu vết
  * @param flags cảnh báo cần người xem xét, không phải kết luận
  */
 public record MemberSummary(String id, String name, boolean bot, double commitsPct, double linesPct, double blamePct,
                             double volumePct, double survivalPct, double testsPct, double docsPct,
-                            List<String> flags) {
+                            double aiAssistedPct, List<String> flags) {
 
     /** Tỉ lệ giữa phần trăm theo dòng và phần trăm khối lượng từ đó trở lên thì gắn cờ nghi thổi phồng. */
     public static final double INFLATION_RATIO = 3.0;
@@ -42,7 +44,9 @@ public record MemberSummary(String id, String name, boolean bot, double commitsP
                     r.share(m, x -> x.baselines().blameLines()), volume,
                     r.share(m, x -> x.survivingLines()),
                     r.share(m, x -> x.contribution().tests()),
-                    r.share(m, x -> x.contribution().docs()), List.copyOf(flags)));
+                    r.share(m, x -> x.contribution().docs()),
+                    m.contribution().total() <= 0 ? 0 : 100.0 * m.aiAssisted().total() / m.contribution().total(),
+                    List.copyOf(flags)));
         }
         result.sort(Comparator.comparing(MemberSummary::bot).thenComparing(Comparator.comparingDouble(MemberSummary::volumePct).reversed()));
         return result;

@@ -13,14 +13,17 @@ import java.util.List;
  * @param contribution tổng điểm của commit (trước khi chia cho đồng tác giả)
  * @param reasons các lý do điểm bị điều chỉnh, viết cho người đọc báo cáo
  * @param refactorings các refactoring RefactoringMiner tìm thấy
+ * @param aiAgents các trợ lý AI có dấu vết trong commit (tác giả, đồng tác giả, dòng "Generated with")
  */
 public record CommitReport(String sha, String memberId, List<String> coAuthorIds, Instant authoredAt,
                            String subject, boolean merge, boolean inWindow, List<FileReport> files,
-                           Contribution contribution, List<String> reasons, List<String> refactorings) {
+                           Contribution contribution, List<String> reasons, List<String> refactorings,
+                           List<String> aiAgents) {
 
     public CommitReport {
         coAuthorIds = List.copyOf(coAuthorIds);
         refactorings = List.copyOf(refactorings);
+        aiAgents = aiAgents == null ? List.of() : List.copyOf(aiAgents);
         files = List.copyOf(files);
         reasons = List.copyOf(reasons);
     }
@@ -45,6 +48,6 @@ public record CommitReport(String sha, String memberId, List<String> coAuthorIds
         List<String> r = new ArrayList<>(reasons);
         r.add(reason);
         return new CommitReport(sha, memberId, coAuthorIds, authoredAt, subject, merge, inWindow, files,
-                Contribution.ZERO, r, refactorings);
+                Contribution.ZERO, r, refactorings, aiAgents);
     }
 }
