@@ -1,0 +1,35 @@
+package com.contriblens.core.analysis;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.ToDoubleFunction;
+
+/**
+ * Toàn bộ kết quả một lần phân tích. Cùng repo, cùng HEAD, cùng {@link #algorithmVersion()} và tùy chọn
+ * thì luôn cho cùng kết quả (trừ {@link #analyzedAt()}).
+ */
+public record AnalysisReport(String algorithmVersion, String repository, String head, Instant analyzedAt,
+                             Instant since, Instant until, boolean blameAvailable,
+                             List<MemberReport> members, List<CommitReport> commits, List<String> notes) {
+
+    public static final String ALGORITHM_VERSION = "0.1.0";
+
+    public Optional<MemberReport> member(String id) {
+        return members.stream().filter(m -> m.id().equals(id)).findFirst();
+    }
+
+    /** Thành viên là người (không phải bot): phần trăm chỉ tính trong nhóm này. */
+    public List<MemberReport> people() {
+        return members.stream().filter(m -> !m.member().bot()).toList();
+    }
+
+    /**
+     * Phần trăm (0–100) của một thành viên theo một chỉ số, so với tổng của mọi thành viên là người.
+     * Trả về 0 nếu tổng bằng 0.
+     */
+    public double share(MemberReport m, ToDoubleFunction<MemberReport> metric) {
+        double total = people().stream().mapToDouble(metric).sum();
+        return total <= 0 || m.member().bot() ? 0 : 100.0 * metric.applyAsDouble(m) / total;
+    }
+}

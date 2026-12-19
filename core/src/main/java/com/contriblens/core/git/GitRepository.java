@@ -132,6 +132,32 @@ public final class GitRepository implements AutoCloseable {
         };
     }
 
+    /** Một file ở HEAD. */
+    public record TrackedFile(String path, String blob, boolean binary) {
+    }
+
+    /** Mọi file đang có ở HEAD. */
+    public List<TrackedFile> filesAtHead() throws IOException {
+        List<TrackedFile> files = new ArrayList<>();
+        try (RevWalk walk = new RevWalk(repo);
+             org.eclipse.jgit.treewalk.TreeWalk tw = new org.eclipse.jgit.treewalk.TreeWalk(repo)) {
+            tw.addTree(walk.parseCommit(repo.resolve(head())).getTree());
+            tw.setRecursive(true);
+            while (tw.next()) {
+                if (tw.getFileMode(0).getObjectType() != org.eclipse.jgit.lib.Constants.OBJ_BLOB) {
+                    continue; // submodule
+                }
+                ObjectId id = tw.getObjectId(0);
+                boolean binary;
+                try (java.io.InputStream in = repo.open(id).openStream()) {
+                    binary = org.eclipse.jgit.diff.RawText.isBinary(in);
+                }
+                files.add(new TrackedFile(tw.getPathString(), id.name(), binary));
+            }
+        }
+        return files;
+    }
+
     /** Nội dung UTF-8 của một blob; chuỗi rỗng nếu {@code blobId} là {@code null}. */
     public String read(String blobId) {
         if (blobId == null) {
