@@ -1,6 +1,7 @@
 package com.contriblens.core.analysis;
 
 import com.contriblens.core.filter.FileClassifier;
+import com.contriblens.core.filter.FileKind;
 import com.contriblens.core.git.CommitInfo;
 import com.contriblens.core.git.GitBlame;
 import com.contriblens.core.git.GitRepository;
@@ -72,6 +73,7 @@ public final class Analyzer {
                 }
             }
 
+            Map<String, Long> surviving = new HashMap<>();
             boolean blameAvailable = false;
             if (options.blame()) {
                 if (repo.workTree() != null && GitBlame.available()) {
@@ -85,6 +87,14 @@ public final class Analyzer {
                         for (GitBlame.Line line : blame.blame(head, f.path(), false)) {
                             baseline.computeIfAbsent(identities.resolve(line.author()).id(), k -> new long[3])[2]++;
                         }
+                        FileKind kind = classifier.classify(f.path(), false, repo.read(f.blob())).kind();
+                        if (kind.isCode()) {
+                            for (GitBlame.Line line : blame.blame(head, f.path(), true)) {
+                                if (Survival.counts(line.content())) {
+                                    surviving.merge(identities.resolve(line.author()).id(), 1L, Long::sum);
+                                }
+                            }
+                        }
                     }
                 } else {
                     notes.add("Không chạy được git blame (không có git dòng lệnh hoặc repo bare): bỏ qua các chỉ số dựa trên blame.");
@@ -95,7 +105,8 @@ public final class Analyzer {
             for (var e : identities.identities().entrySet()) {
                 long[] b = baseline.getOrDefault(e.getKey().id(), new long[3]);
                 members.add(new MemberReport(e.getKey(), List.copyOf(e.getValue()), new Baselines(b[0], b[1], b[2]),
-                        contributions.getOrDefault(e.getKey().id(), Contribution.ZERO)));
+                        contributions.getOrDefault(e.getKey().id(), Contribution.ZERO),
+                        surviving.getOrDefault(e.getKey().id(), 0L)));
             }
             return new AnalysisReport(AnalysisReport.ALGORITHM_VERSION, options.weights(), repoDir.toAbsolutePath().normalize().toString(),
                     repo.head(), Instant.now(), options.since(), options.until(), blameAvailable,
