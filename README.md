@@ -15,7 +15,7 @@ mvn -B package -DskipTests
 java -jar cli/target/contriblens.jar analyze <thư mục repo> --out report
 ```
 
-Kết quả: `report/report.html` để đọc và `report/report.json` cho công cụ khác. Chạy trên spring-petclinic (1.056 commit) mất khoảng 1 phút trên laptop.
+Kết quả: `report/report.html` để đọc và `report/report.json` cho công cụ khác. Chạy trên spring-petclinic (1.056 commit) mất khoảng 1 phút trên laptop. Repo đồ án React + Spring 463 commit mất khoảng 6 phút: RefactoringMiner và git blame chiếm phần lớn thời gian, `--no-blame` còn khoảng 2,5 phút.
 
 Các tùy chọn hay dùng:
 
@@ -51,9 +51,11 @@ Những gì không được tính hoặc tính rất ít:
 - Hàm test không có assert: hệ số 0,1.
 - Commit và commit revert nó: cả hai 0.
 
-Commit có `Co-authored-by` được chia đều cho các tác giả. Thành viên có phần trăm số dòng lớn hơn 3 lần phần trăm khối lượng bị gắn cờ "Nghi thổi phồng" để giảng viên xem lại, không phải để trừ điểm tự động.
+Commit có `Co-authored-by` được chia đều cho các tác giả.
 
-**Giới hạn đã biết:** chỉ Java được phân tích theo AST; công việc ngoài git (thiết kế, họp, quản lý) không đo được; ai chuyển dấu `{` xuống dòng trên code của người khác vẫn được blame gán các dòng đó ở cột Sống sót.
+Cột **Có AI** là phần điểm của mỗi người đến từ commit có dấu vết trợ lý AI: AI (Claude, GitHub Copilot, Cursor, Codex, Gemini…) đứng tên tác giả hay `Co-authored-by`, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. Báo cáo cũng liệt kê file cấu hình AI trong repo (`CLAUDE.md`, `AGENTS.md`, `.agents/`, `.cursor/`…) và ai thêm. Dấu vết chỉ có khi công cụ AI tự ghi và người commit không xóa: 0% không chứng minh là không dùng AI. Thành viên có phần trăm số dòng lớn hơn 3 lần phần trăm khối lượng bị gắn cờ "Nghi thổi phồng" để giảng viên xem lại, không phải để trừ điểm tự động.
+
+**Giới hạn đã biết:** chỉ Java được phân tích theo AST, code khác (JSX, CSS, SQL…) tính theo dòng nên với project nhiều frontend, Khối lượng gần với đếm dòng; không nhận ra code do AI viết khi không có dấu vết trong commit; công việc ngoài git (thiết kế, họp, quản lý) không đo được; ai chuyển dấu `{` xuống dòng trên code của người khác vẫn được blame gán các dòng đó ở cột Sống sót.
 
 ## Tài liệu
 
