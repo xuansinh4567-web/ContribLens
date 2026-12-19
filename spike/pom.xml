@@ -31,5 +31,9 @@
             <groupId>com.github.tsantalis</groupId>
             <artifactId>refactoring-miner</artifactId>
         </dependency>
+        <dependency>
+            <groupId>commons-io</groupId>
+            <artifactId>commons-io</artifactId>
+        </dependency>
     </dependencies>
 </project>
