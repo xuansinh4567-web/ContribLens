@@ -94,10 +94,10 @@ final class HtmlReport {
     private static void renderTable(StringBuilder h, AnalysisReport r, List<MemberSummary> summary) {
         h.append("<h2>Tổng quan</h2>\n<table>\n<thead>\n<tr><th></th>")
                 .append("<th class=\"group\" colspan=\"3\">Cách đếm thông thường</th>")
-                .append("<th class=\"group ours\" colspan=\"4\">ContribLens</th><th></th></tr>\n")
+                .append("<th class=\"group ours\" colspan=\"4\">ContribLens</th><th></th><th></th></tr>\n")
                 .append("<tr><th>Thành viên</th><th class=\"num\">Commit</th><th class=\"num\">Dòng</th><th class=\"num\">Blame</th>")
                 .append("<th class=\"num ours\">Khối lượng</th><th class=\"num ours\">Sống sót</th>")
-                .append("<th class=\"num ours\">Kiểm thử</th><th class=\"num ours\">Tài liệu</th><th>Cảnh báo</th></tr>\n</thead>\n<tbody>\n");
+                .append("<th class=\"num ours\">Kiểm thử</th><th class=\"num ours\">Tài liệu</th><th class=\"num\">Có AI</th><th>Cảnh báo</th></tr>\n</thead>\n<tbody>\n");
         for (MemberSummary s : summary) {
             if (s.bot()) {
                 continue;
@@ -105,7 +105,7 @@ final class HtmlReport {
             h.append("<tr><td><a href=\"#m-").append(anchor(s.id())).append("\">").append(esc(s.name())).append("</a></td>")
                     .append(pct(s.commitsPct(), false)).append(pct(s.linesPct(), false)).append(pct(s.blamePct(), false))
                     .append(pct(s.volumePct(), true)).append(pct(s.survivalPct(), true))
-                    .append(pct(s.testsPct(), true)).append(pct(s.docsPct(), true)).append("<td>");
+                    .append(pct(s.testsPct(), true)).append(pct(s.docsPct(), true)).append(pct(s.aiAssistedPct(), false)).append("<td>");
             for (String f : s.flags()) {
                 h.append("<span class=\"warn\">").append(esc(f)).append("</span> ");
             }
@@ -123,6 +123,7 @@ final class HtmlReport {
                 <dt>Sống sót</dt><dd>Số dòng code có nghĩa còn ở bản cuối, theo git blame bỏ qua khoảng trắng và theo dấu code di chuyển giữa các file.</dd>
                 <dt>Kiểm thử</dt><dd>Như Khối lượng nhưng cho code test; test không có lời gọi assert gần như không được tính.</dd>
                 <dt>Tài liệu</dt><dd>Javadoc và file tài liệu (README, *.md).</dd>
+                <dt>Có AI</dt><dd>Phần điểm của chính người đó đến từ commit có dấu vết trợ lý AI: AI đứng tên tác giả hay Co-authored-by, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. 0% chỉ có nghĩa là không thấy dấu vết: dấu vết bị tắt hay bị xóa thì không ai biết được.</dd>
                 </dl>
                 """);
     }
@@ -163,7 +164,7 @@ final class HtmlReport {
                     .toList();
             Contribution c = m.contribution();
             h.append("<details id=\"m-").append(anchor(s.id())).append("\">\n<summary><h3>").append(esc(s.name()))
-                    .append(s.bot() ? " (bot)" : "").append("</h3> <span class=\"small\">· ")
+                    .append(m.member().ai() ? " (trợ lý AI)" : s.bot() ? " (bot)" : "").append("</h3> <span class=\"small\">· ")
                     .append(commits.size()).append(" commit · khối lượng ").append(num(c.volume()))
                     .append(" · kiểm thử ").append(num(c.tests())).append(" · tài liệu ").append(num(c.docs()))
                     .append(" · ").append(m.survivingLines()).append(" dòng còn sống</span></summary>\n");
@@ -177,6 +178,9 @@ final class HtmlReport {
                 Contribution cc = commit.contribution();
                 h.append("<tr><td class=\"small\">").append(DAY.format(commit.authoredAt())).append("</td><td><code>")
                         .append(esc(commit.shortSha())).append("</code> ").append(esc(commit.subject()));
+                if (!commit.aiAgents().isEmpty()) {
+                    h.append(" <span class=\"warn\">có AI: ").append(esc(String.join(", ", commit.aiAgents()))).append("</span>");
+                }
                 if (!commit.coAuthorIds().isEmpty()) {
                     h.append(" <span class=\"small\">(làm cùng ").append(commit.creditedIds().size() - 1)
                             .append(" người, điểm chia đều)</span>");

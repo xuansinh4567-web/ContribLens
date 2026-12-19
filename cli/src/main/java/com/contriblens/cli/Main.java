@@ -97,15 +97,15 @@ public final class Main {
     private static void printSummary(AnalysisReport r, List<MemberSummary> summary, PrintStream out) {
         long commits = r.commits().stream().filter(c -> c.inWindow() && !c.merge()).count();
         out.printf("%d commit, %d thành viên.%n%n", commits, summary.stream().filter(s -> !s.bot()).count());
-        String header = String.format(Locale.ROOT, "%-24s %7s %7s %7s | %9s %8s %9s %8s",
-                "Thành viên", "Commit", "Dòng", "Blame", "Khối lượng", "Sống sót", "Kiểm thử", "Tài liệu");
+        String header = String.format(Locale.ROOT, "%-24s %7s %7s %7s | %9s %8s %9s %8s | %6s",
+                "Thành viên", "Commit", "Dòng", "Blame", "Khối lượng", "Sống sót", "Kiểm thử", "Tài liệu", "Có AI");
         out.println(header);
         out.println("-".repeat(header.length()));
         List<MemberSummary> people = summary.stream().filter(s -> !s.bot()).toList();
         for (MemberSummary s : people.subList(0, Math.min(CONSOLE_ROWS, people.size()))) {
-            out.printf(Locale.ROOT, "%-24s %6.1f%% %6.1f%% %6.1f%% | %8.1f%% %7.1f%% %8.1f%% %7.1f%%%n",
+            out.printf(Locale.ROOT, "%-24s %6.1f%% %6.1f%% %6.1f%% | %8.1f%% %7.1f%% %8.1f%% %7.1f%% | %5.1f%%%n",
                     truncate(s.name(), 24), s.commitsPct(), s.linesPct(), s.blamePct(),
-                    s.volumePct(), s.survivalPct(), s.testsPct(), s.docsPct());
+                    s.volumePct(), s.survivalPct(), s.testsPct(), s.docsPct(), s.aiAssistedPct());
             for (String f : s.flags()) {
                 out.println("  ! " + f);
             }
@@ -115,6 +115,12 @@ public final class Main {
         }
         if (!r.blameAvailable()) {
             out.println("(Không chạy git blame: cột Blame và Sống sót bằng 0.)");
+        }
+        out.println("(Có AI: phần điểm của người đó đến từ commit có dấu vết trợ lý AI. 0% không có nghĩa là không dùng AI.)");
+        for (String note : r.notes()) {
+            if (note.contains("trợ lý AI")) {
+                out.println("* " + note);
+            }
         }
     }
 
