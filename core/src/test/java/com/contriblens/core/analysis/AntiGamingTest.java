@@ -1,0 +1,167 @@
+package com.contriblens.core.analysis;
+
+import com.contriblens.core.TestRepo;
+import com.contriblens.core.ast.UnitKind;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Các chiêu làm phồng số liệu mà ContribLens phải không tính, hoặc tính rất ít. */
+class AntiGamingTest {
+
+    static final String ORDER = """
+            package shop;
+
+            public class OrderService {
+                public int total(int[] prices) {
+                    int sum = 0;
+                    for (int p : prices) {
+                        sum += p;
+                    }
+                    return sum;
+                }
+
+                public int totalWithTax(int[] prices) {
+                    int base = total(prices);
+                    int tax = base / 10;
+                    return base + tax;
+                }
+
+                public String label(int[] prices) {
+                    return "Tổng: " + total(prices);
+                }
+            }
+            """;
+
+    static final String REPORT = """
+            package shop;
+
+            public class ReportService {
+                public String header() {
+                    return "Báo cáo";
+                }
+            }
+            """;
+
+    static final String ORDER_PATH = "src/main/java/shop/OrderService.java";
+    static final String REPORT_PATH = "src/main/java/shop/ReportService.java";
+
+    @TempDir
+    Path dir;
+
+    private final AnalysisOptions options = AnalysisOptions.defaults().withBlame(false);
+
+    private AnalysisReport twoCommits(String orderAfter, String reportAfter) throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write(ORDER_PATH, ORDER).write(REPORT_PATH, REPORT).commit("An", "an@x.vn", "base");
+            t.write(ORDER_PATH, orderAfter).write(REPORT_PATH, reportAfter).commit("Binh", "binh@x.vn", "change");
+        }
+        return new Analyzer(options).analyze(dir);
+    }
+
+    @Test
+    void renamingAMethodEverywhereEarnsOnlyTheRefactoringCredit() throws Exception {
+        AnalysisReport r = twoCommits(ORDER.replace("total(", "sumOf("), REPORT);
+        CommitReport c = r.commits().get(1);
+
+        assertTrue(c.refactorings().stream().anyMatch(s -> s.startsWith("Rename Method")), c.refactorings().toString());
+        FileReport f = c.files().get(0);
+        assertEquals(0, f.units().getOrDefault(UnitKind.LOGIC, 0), f.units().toString());
+        assertTrue(f.units().getOrDefault(UnitKind.REFACTORING, 0) >= 3, f.units().toString());
+        assertEquals(1.0, c.contribution().volume(), 1e-9, "1 refactoring = 1 điểm");
+        assertTrue(c.linesChanged() >= 6, "đếm dòng thì thấy nhiều dòng bị sửa");
+    }
+
+    @Test
+    void renameCreditIsCapped() throws Exception {
+        StringBuilder before = new StringBuilder("package shop;\n\npublic class Many {\n");
+        for (int i = 0; i < 15; i++) {
+            before.append("    public int value").append(i).append("(int x) {\n        int y = x * ").append(i + 2)
+                    .append(";\n        return y + ").append(i).append(";\n    }\n\n");
+        }
+        before.append("}\n");
+        String after = before.toString().replaceAll("value(\\d+)\\(", "compute$1(");
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write("src/main/java/shop/Many.java", before.toString()).commit("An", "an@x.vn", "base");
+            t.write("src/main/java/shop/Many.java", after).commit("Binh", "binh@x.vn", "rename all");
+        }
+        CommitReport c = new Analyzer(options).analyze(dir).commits().get(1);
+        assertEquals(10.0, c.contribution().volume(), 1e-9);
+    }
+
+    @Test
+    void movingAMethodToAnotherClassEarnsOnlyTheRefactoringCredit() throws Exception {
+        String label = """
+
+                    public String label(int[] prices) {
+                        return "Tổng: " + total(prices);
+                    }
+                """;
+        String orderAfter = ORDER.replace(label, "\n");
+        String reportAfter = REPORT.replace("    }\n}\n", "    }\n" + label + "}\n");
+        CommitReport c = twoCommits(orderAfter, reportAfter).commits().get(1);
+
+        assertEquals(0, c.files().stream().mapToDouble(x -> x.contribution().total()).sum(), 1e-9, c.files().toString());
+        assertEquals(1.0, c.contribution().total(), 1e-9, "Move Method = 1 điểm");
+        assertTrue(c.reasons().stream().anyMatch(s -> s.contains("Chỉ di chuyển")), c.reasons().toString());
+    }
+
+    @Test
+    void copyingAnExistingMethodBodyIsAlmostWorthless() throws Exception {
+        String copy = """
+                    public int sumAll(int[] values) {
+                        int sum = 0;
+                        for (int p : values) {
+                            sum += p;
+                        }
+                        return sum;
+                    }
+                }
+                """;
+        String reportAfter = REPORT.replace("    }\n}\n", "    }\n\n" + copy);
+        CommitReport c = twoCommits(ORDER, reportAfter).commits().get(1);
+
+        FileReport f = c.files().stream().filter(x -> x.path().equals(REPORT_PATH)).findFirst().orElseThrow();
+        assertEquals(5, f.units().get(UnitKind.DUPLICATE), f.units().toString()); // method + 4 câu lệnh
+        assertEquals(5 * 0.1, c.contribution().volume(), 1e-9);
+        assertTrue(c.reasons().stream().anyMatch(s -> s.contains("ReportService.sumAll")), c.reasons().toString());
+    }
+
+    @Test
+    void shortMethodsAreNotFlaggedAsDuplicates() throws Exception {
+        String reportAfter = REPORT.replace("    }\n}\n", "    }\n\n    public String footer() {\n        return \"Báo cáo\";\n    }\n}\n");
+        CommitReport c = twoCommits(ORDER, reportAfter).commits().get(1);
+        assertEquals(0.5 + 1.0, c.contribution().volume(), 1e-9);
+    }
+
+    @Test
+    void revertAndRevertedCommitCancelOut() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write(ORDER_PATH, ORDER).commit("An", "an@x.vn", "base");
+            String bad = t.write(ORDER_PATH, ORDER.replace("int tax = base / 10;", "int tax = base / 5;"))
+                    .commit("Binh", "binh@x.vn", "change tax");
+            t.write(ORDER_PATH, ORDER).commit("An", "an@x.vn", "Revert \"change tax\"\n\nThis reverts commit " + bad + ".\n");
+        }
+        AnalysisReport r = new Analyzer(options).analyze(dir);
+        assertEquals(0, r.commits().get(1).contribution().total(), 1e-9);
+        assertEquals(0, r.commits().get(2).contribution().total(), 1e-9);
+        assertTrue(r.commits().get(1).reasons().get(0).contains("revert"));
+        assertEquals(0, r.member("binh@x.vn").orElseThrow().contribution().total(), 1e-9);
+        assertEquals(1, r.member("binh@x.vn").orElseThrow().baselines().commits(), "đếm commit thì vẫn thấy");
+    }
+
+    @Test
+    void refactoringDetectionCanBeTurnedOff() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write(ORDER_PATH, ORDER).commit("An", "an@x.vn", "base");
+            t.write(ORDER_PATH, ORDER.replace("total(", "sumOf(")).commit("Binh", "binh@x.vn", "rename");
+        }
+        CommitReport c = new Analyzer(options.withRefactorings(false)).analyze(dir).commits().get(1);
+        assertTrue(c.refactorings().isEmpty());
+        assertTrue(c.contribution().volume() > 1.0);
+    }
+}

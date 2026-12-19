@@ -27,6 +27,14 @@
             <groupId>com.github.gumtreediff</groupId>
             <artifactId>gen.jdt</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.github.tsantalis</groupId>
+            <artifactId>refactoring-miner</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>commons-io</groupId>
+            <artifactId>commons-io</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.junit.jupiter</groupId>

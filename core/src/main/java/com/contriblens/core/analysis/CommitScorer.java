@@ -2,72 +2,182 @@ package com.contriblens.core.analysis;
 
 import com.contriblens.core.ast.JavaDiffer;
 import com.contriblens.core.ast.JavaFileDiff;
+import com.contriblens.core.ast.MethodBody;
+import com.contriblens.core.ast.Renames;
 import com.contriblens.core.ast.UnitKind;
 import com.contriblens.core.filter.FileClassifier;
 import com.contriblens.core.filter.FileKind;
 import com.contriblens.core.git.CommitInfo;
 import com.contriblens.core.git.FileChange;
 import com.contriblens.core.git.GitRepository;
+import com.contriblens.core.refactoring.RefactoringDetector;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-/** Tính điểm từng file và cả commit. */
+/**
+ * Tính điểm từng file và cả commit. Giữ trạng thái giữa các commit (chỉ mục thân method đã từng có)
+ * nên phải được gọi theo thứ tự thời gian.
+ */
 final class CommitScorer {
+
+    /** Thân method ngắn hơn ngưỡng này (số câu lệnh) không bị coi là nhân bản: quá dễ trùng một cách tự nhiên. */
+    static final int MIN_DUPLICATE_STATEMENTS = 3;
 
     private final GitRepository repo;
     private final FileClassifier classifier;
     private final Weights weights;
+    private final RefactoringDetector refactorings;
     private final JavaDiffer differ = new JavaDiffer();
+    private final Set<Long> knownBodies = new HashSet<>();
 
-    CommitScorer(GitRepository repo, FileClassifier classifier, Weights weights) {
+    /**
+     * @param refactorings bộ phát hiện refactoring, hoặc {@code null} để bỏ qua bước này
+     */
+    CommitScorer(GitRepository repo, FileClassifier classifier, Weights weights, RefactoringDetector refactorings) {
         this.repo = repo;
         this.classifier = classifier;
         this.weights = weights;
+        this.refactorings = refactorings;
     }
 
-    /** Kết quả chấm một commit: các file và lý do điều chỉnh. */
-    record Scored(List<FileReport> files, Contribution contribution, List<String> reasons) {
+    /** Kết quả chấm một commit. */
+    record Scored(List<FileReport> files, Contribution contribution, List<String> reasons, List<String> refactorings) {
+    }
+
+    /** Một file Java đang chờ chấm. */
+    private record JavaFile(FileChange change, FileClassifier.FileClass fc, String before, String after) {
     }
 
     Scored score(CommitInfo c) {
-        List<FileReport> files = new ArrayList<>();
         List<String> reasons = new ArrayList<>();
-        Contribution total = Contribution.ZERO;
+        Map<FileChange, FileReport> done = new LinkedHashMap<>();
+        List<JavaFile> java = new ArrayList<>();
         for (FileChange f : c.changes()) {
-            FileReport r = scoreFile(f);
-            files.add(r);
-            total = total.plus(r.contribution());
+            FileClassifier.FileClass fc = classify(f);
+            boolean isJava = fc.kind() == FileKind.JAVA || fc.kind() == FileKind.JAVA_TEST;
+            if (isJava) {
+                java.add(new JavaFile(f, fc, repo.read(f.oldBlob()), repo.read(f.newBlob())));
+                done.put(f, null); // giữ thứ tự file
+            } else {
+                done.put(f, scoreByLines(f, fc, false));
+            }
         }
-        return new Scored(files, total, reasons);
+
+        // Refactoring: chỉ đưa file Java đã đổi vào RefactoringMiner.
+        RefactoringDetector.Result found = RefactoringDetector.Result.NONE;
+        if (refactorings != null && !c.isMerge() && !java.isEmpty()) {
+            Map<String, String> before = new LinkedHashMap<>();
+            Map<String, String> after = new LinkedHashMap<>();
+            for (JavaFile j : java) {
+                if (j.change().oldPath() != null) before.put(j.change().oldPath(), j.before());
+                if (j.change().newPath() != null) after.put(j.change().newPath(), j.after());
+            }
+            found = refactorings.detect(before, after);
+            if (found.error() != null) {
+                reasons.add("RefactoringMiner lỗi, bỏ qua bước nhận diện refactoring: " + found.error());
+            }
+        }
+        Renames renames = found.renames();
+
+        // Diff AST từng file Java.
+        Map<JavaFile, JavaFileDiff> diffs = new LinkedHashMap<>();
+        Set<Long> removedHere = new HashSet<>();
+        for (JavaFile j : java) {
+            JavaFileDiff d = differ.diff(j.before(), j.after(), j.fc().kind() == FileKind.JAVA_TEST, renames);
+            diffs.put(j, d);
+            d.removedMethods().forEach(m -> removedHere.add(m.hash()));
+        }
+        Set<Long> addedHere = new HashSet<>();
+        diffs.values().forEach(d -> d.addedMethods().forEach(m -> addedHere.add(m.hash())));
+
+        // Method chỉ chuyển chỗ trong commit, và method chép lại thân của method đã có.
+        Set<String> movedNames = new LinkedHashSet<>();
+        Set<String> duplicatedNames = new LinkedHashSet<>();
+        for (var e : diffs.entrySet()) {
+            JavaFileDiff d = e.getValue();
+            Set<String> moved = new HashSet<>();
+            Set<String> duplicated = new HashSet<>();
+            for (MethodBody m : d.addedMethods()) {
+                if (removedHere.contains(m.hash())) {
+                    moved.add(m.owner());
+                } else if (m.statements() >= MIN_DUPLICATE_STATEMENTS && knownBodies.contains(m.hash())) {
+                    duplicated.add(m.owner());
+                }
+            }
+            for (MethodBody m : d.removedMethods()) {
+                if (addedHere.contains(m.hash())) {
+                    moved.add(m.owner());
+                }
+            }
+            d = d.reclassify(moved, UnitKind.MOVED).reclassify(duplicated, UnitKind.DUPLICATE);
+            e.setValue(d);
+            movedNames.addAll(moved);
+            duplicatedNames.addAll(duplicated);
+        }
+        diffs.values().forEach(d -> d.addedMethods().forEach(m -> knownBodies.add(m.hash())));
+
+        for (var e : diffs.entrySet()) {
+            done.put(e.getKey().change(), scoreJava(e.getKey(), e.getValue()));
+        }
+
+        List<FileReport> files = new ArrayList<>(done.values());
+        Contribution total = Contribution.ZERO;
+        for (FileReport f : files) {
+            total = total.plus(f.contribution());
+        }
+
+        if (found.creditable() > 0) {
+            double credit = Math.min(weights.refactoringCapPerCommit(), weights.refactoring() * found.creditable());
+            total = total.plus(new Contribution(credit, 0, 0));
+            reasons.add(found.creditable() + " refactoring đổi tên/di chuyển được tính " + fmt(credit)
+                    + " điểm; các chỗ sửa chỉ do đổi tên không tính thêm");
+        }
+        if (!movedNames.isEmpty()) {
+            reasons.add("Chỉ di chuyển, không tính điểm: " + String.join(", ", movedNames));
+        }
+        if (!duplicatedNames.isEmpty()) {
+            reasons.add("Thân hàm trùng với hàm đã có, tính hệ số " + fmt(weights.duplicate()) + ": "
+                    + String.join(", ", duplicatedNames));
+        }
+        return new Scored(files, total, reasons, found.refactorings());
     }
 
-    private FileReport scoreFile(FileChange f) {
-        String oldPath = f.type() == FileChange.Type.RENAME ? f.oldPath() : null;
+    private FileClassifier.FileClass classify(FileChange f) {
         FileClassifier.FileClass fc = classifier.classify(f.path(), f.binary());
         if (fc.kind() != FileKind.IGNORED && f.newBlob() != null) {
             fc = classifier.classify(f.path(), false, repo.read(f.newBlob()));
         }
-        if (fc.kind() == FileKind.IGNORED) {
-            return FileReport.ignored(f.path(), oldPath, fc.kind(), fc.reason(), f.linesAdded(), f.linesDeleted());
+        return fc;
+    }
+
+    private FileReport scoreJava(JavaFile j, JavaFileDiff d) {
+        if (d.parseFailed()) {
+            return scoreByLines(j.change(), j.fc(), true);
         }
-        if (fc.kind() == FileKind.JAVA || fc.kind() == FileKind.JAVA_TEST) {
-            boolean test = fc.kind() == FileKind.JAVA_TEST;
-            JavaFileDiff d = differ.diff(repo.read(f.oldBlob()), repo.read(f.newBlob()), test);
-            if (!d.parseFailed()) {
-                Map<UnitKind, Integer> counts = d.counts();
-                double code = 0;
-                for (var e : counts.entrySet()) {
-                    if (e.getKey() != UnitKind.JAVADOC) {
-                        code += weights.of(e.getKey()) * e.getValue();
-                    }
-                }
-                double docs = weights.javadoc() * counts.getOrDefault(UnitKind.JAVADOC, 0);
-                Contribution c = test ? new Contribution(0, code, docs) : new Contribution(code, 0, docs);
-                return new FileReport(f.path(), oldPath, fc.kind(), null, f.linesAdded(), f.linesDeleted(),
-                        counts, 0, false, false, c);
+        Map<UnitKind, Integer> counts = d.counts();
+        double code = 0;
+        for (var e : counts.entrySet()) {
+            if (e.getKey() != UnitKind.JAVADOC) {
+                code += weights.of(e.getKey()) * e.getValue();
             }
+        }
+        double docs = weights.javadoc() * counts.getOrDefault(UnitKind.JAVADOC, 0);
+        boolean test = j.fc().kind() == FileKind.JAVA_TEST;
+        Contribution c = test ? new Contribution(0, code, docs) : new Contribution(code, 0, docs);
+        FileChange f = j.change();
+        return new FileReport(f.path(), oldPath(f), j.fc().kind(), null, f.linesAdded(), f.linesDeleted(),
+                counts, 0, false, false, c);
+    }
+
+    private FileReport scoreByLines(FileChange f, FileClassifier.FileClass fc, boolean parseFailed) {
+        if (fc.kind() == FileKind.IGNORED) {
+            return FileReport.ignored(f.path(), oldPath(f), fc.kind(), fc.reason(), f.linesAdded(), f.linesDeleted());
         }
         int lines = repo.normalizedLinesChanged(f.oldBlob(), f.newBlob());
         Contribution c = switch (fc.kind()) {
@@ -77,8 +187,15 @@ final class CommitScorer {
             case DOC -> new Contribution(0, 0, weights.docLine() * lines);
             case IGNORED -> Contribution.ZERO;
         };
-        boolean javaFailed = fc.kind() == FileKind.JAVA || fc.kind() == FileKind.JAVA_TEST;
-        return new FileReport(f.path(), oldPath, fc.kind(), null, f.linesAdded(), f.linesDeleted(),
-                Map.of(), lines, true, javaFailed, c);
+        return new FileReport(f.path(), oldPath(f), fc.kind(), null, f.linesAdded(), f.linesDeleted(),
+                Map.of(), lines, true, parseFailed, c);
+    }
+
+    private static String oldPath(FileChange f) {
+        return f.type() == FileChange.Type.RENAME ? f.oldPath() : null;
+    }
+
+    static String fmt(double v) {
+        return v == Math.rint(v) ? Long.toString((long) v) : String.format(java.util.Locale.ROOT, "%.2f", v);
     }
 }

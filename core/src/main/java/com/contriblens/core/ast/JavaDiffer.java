@@ -46,26 +46,35 @@ public final class JavaDiffer {
     static final Set<String> IMPORTS = Set.of("ImportDeclaration", "PackageDeclaration");
     static final String JAVADOC = "Javadoc";
 
-    /** Một thay đổi trên AST, trước khi được phân loại. */
-    record Touch(Tree anchor, boolean inDst) {
+    /**
+     * Một thay đổi trên AST, trước khi được phân loại.
+     *
+     * @param renameOnly thay đổi duy nhất là đổi tên đã được RefactoringMiner xác nhận
+     */
+    record Touch(Tree anchor, boolean inDst, boolean renameOnly) {
     }
 
     public JavaFileDiff diff(String before, String after) {
-        return diff(before, after, false);
+        return diff(before, after, false, Renames.NONE);
+    }
+
+    public JavaFileDiff diff(String before, String after, boolean testFile) {
+        return diff(before, after, testFile, Renames.NONE);
     }
 
     /**
      * @param testFile file nằm trong mã test: hàm test không có assert được đánh dấu
      *                 {@link UnitKind#TEST_WITHOUT_ASSERT}
+     * @param renames các cặp đổi tên đã biết; chỗ chỉ đổi theo các cặp này được đánh dấu {@link UnitKind#REFACTORING}
      */
-    public JavaFileDiff diff(String before, String after, boolean testFile) {
+    public JavaFileDiff diff(String before, String after, boolean testFile, Renames renames) {
         Tree src;
         Tree dst;
         try {
             src = parse(before);
             dst = parse(after);
         } catch (Exception | StackOverflowError e) {
-            return new JavaFileDiff(List.of(), 0, true);
+            return new JavaFileDiff(List.of(), 0, true, List.of(), List.of());
         }
         MappingStore mappings = Matchers.getInstance().getMatcher().match(src, dst);
         EditScript script = new SimplifiedChawatheScriptGenerator().computeActions(mappings);
@@ -89,16 +98,41 @@ public final class JavaDiffer {
                 if (!found) {
                     addAnchorOf(touched, seen, node, inDst, mappings);
                 }
-            } else if (action instanceof Insert || action instanceof Delete || action instanceof Update) {
+            } else if (action instanceof Update u) {
+                addAnchorOf(touched, seen, node, false, mappings, renames.explains(node.getLabel(), u.getValue()));
+            } else if (action instanceof Insert || action instanceof Delete) {
                 addAnchorOf(touched, seen, node, action instanceof Insert, mappings);
             }
         }
 
         List<ChangeUnit> units = new ArrayList<>();
         for (Touch t : touched.values()) {
-            units.add(new ChangeUnit(classify(t.anchor(), testFile), t.anchor().getType().name, owner(t.anchor())));
+            UnitKind kind = t.renameOnly() ? UnitKind.REFACTORING : classify(t.anchor(), testFile);
+            units.add(new ChangeUnit(kind, t.anchor().getType().name, owner(t.anchor())));
         }
-        return new JavaFileDiff(units, moves, false);
+        return new JavaFileDiff(units, moves, false, methods(dst, mappings::isDstMapped), methods(src, mappings::isSrcMapped));
+    }
+
+    /** Các method có ở một phía mà không ghép được với phía kia: method mới thêm hoặc bị xóa. */
+    private static List<MethodBody> methods(Tree root, java.util.function.Predicate<Tree> mapped) {
+        List<MethodBody> result = new ArrayList<>();
+        for (Tree t : root.preOrder()) {
+            if (t.getType().name.equals("MethodDeclaration") && !mapped.test(t)) {
+                List<Tree> body = Boilerplate.statements(t);
+                if (body != null) {
+                    result.add(new MethodBody(owner(t), MethodBody.hash(t), countStatements(t)));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static int countStatements(Tree method) {
+        int n = 0;
+        for (Tree t : method.preOrder()) {
+            n += STATEMENTS.contains(t.getType().name) ? 1 : 0;
+        }
+        return n;
     }
 
     static Tree parse(String source) throws java.io.IOException {
@@ -143,9 +177,14 @@ public final class JavaDiffer {
 
     /** Gán thay đổi cho câu lệnh, khai báo, import hoặc Javadoc gần nhất chứa nút bị đổi. */
     private static void addAnchorOf(Map<Tree, Touch> touched, Set<Tree> seen, Tree node, boolean inDst, MappingStore m) {
+        addAnchorOf(touched, seen, node, inDst, m, false);
+    }
+
+    private static void addAnchorOf(Map<Tree, Touch> touched, Set<Tree> seen, Tree node, boolean inDst, MappingStore m,
+                                    boolean renameOnly) {
         for (Tree t = node; t != null; t = t.getParent()) {
             if (isAnchor(t)) {
-                add(touched, seen, t, inDst, m);
+                add(touched, seen, t, inDst, m, renameOnly);
                 return;
             }
         }
@@ -153,10 +192,18 @@ public final class JavaDiffer {
 
     /** Nút bên cũ đã ghép được với bên mới thì quy về bên mới, để một câu lệnh bị sửa chỉ được đếm một lần. */
     private static void add(Map<Tree, Touch> touched, Set<Tree> seen, Tree t, boolean inDst, MappingStore m) {
+        add(touched, seen, t, inDst, m, false);
+    }
+
+    /** Một thay đổi thật luôn thắng thay đổi chỉ do đổi tên trên cùng câu lệnh. */
+    private static void add(Map<Tree, Touch> touched, Set<Tree> seen, Tree t, boolean inDst, MappingStore m,
+                            boolean renameOnly) {
         Tree key = !inDst && m.isSrcMapped(t) ? m.getDstForSrc(t) : t;
         boolean keyInDst = inDst || key != t;
         if (seen.add(key)) {
-            touched.put(key, new Touch(key, keyInDst));
+            touched.put(key, new Touch(key, keyInDst, renameOnly));
+        } else if (!renameOnly && touched.get(key).renameOnly()) {
+            touched.put(key, new Touch(key, keyInDst, false));
         }
     }
 

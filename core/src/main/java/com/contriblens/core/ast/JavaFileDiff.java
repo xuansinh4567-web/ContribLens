@@ -1,8 +1,10 @@
 package com.contriblens.core.ast;
 
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Kết quả so sánh hai phiên bản của một file Java.
@@ -10,11 +12,20 @@ import java.util.Map;
  * @param units các đơn vị thay đổi, mỗi câu lệnh hoặc khai báo xuất hiện một lần
  * @param moves số lần GumTree thấy một khối code chỉ đổi vị trí trong file
  * @param parseFailed không dựng được AST (file hỏng cú pháp nặng); khi đó {@code units} rỗng
+ * @param addedMethods method có thân xuất hiện ở bản mới mà không có ở bản cũ
+ * @param removedMethods method có thân ở bản cũ mà không còn ở bản mới
  */
-public record JavaFileDiff(List<ChangeUnit> units, int moves, boolean parseFailed) {
+public record JavaFileDiff(List<ChangeUnit> units, int moves, boolean parseFailed,
+                           List<MethodBody> addedMethods, List<MethodBody> removedMethods) {
+
+    /** Loại đơn vị có thể bị hạ xuống "chỉ di chuyển" hoặc "nhân bản". */
+    private static final Set<UnitKind> CODE = EnumSet.of(
+            UnitKind.LOGIC, UnitKind.STRUCTURE, UnitKind.BOILERPLATE, UnitKind.TEST_WITHOUT_ASSERT);
 
     public JavaFileDiff {
         units = List.copyOf(units);
+        addedMethods = List.copyOf(addedMethods);
+        removedMethods = List.copyOf(removedMethods);
     }
 
     public Map<UnitKind, Integer> counts() {
@@ -27,5 +38,21 @@ public record JavaFileDiff(List<ChangeUnit> units, int moves, boolean parseFaile
 
     public int count(UnitKind kind) {
         return (int) units.stream().filter(u -> u.kind() == kind).count();
+    }
+
+    /**
+     * Đổi loại các đơn vị code thuộc những method trong {@code owners} thành {@code kind}.
+     * Với {@link UnitKind#MOVED}, Javadoc của method cũng đi theo.
+     */
+    public JavaFileDiff reclassify(Set<String> owners, UnitKind kind) {
+        if (owners.isEmpty()) {
+            return this;
+        }
+        List<ChangeUnit> changed = units.stream()
+                .map(u -> owners.contains(u.owner())
+                        && (CODE.contains(u.kind()) || (kind == UnitKind.MOVED && u.kind() == UnitKind.JAVADOC))
+                        ? new ChangeUnit(kind, u.nodeType(), u.owner()) : u)
+                .toList();
+        return new JavaFileDiff(changed, moves, parseFailed, addedMethods, removedMethods);
     }
 }

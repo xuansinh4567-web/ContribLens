@@ -12,13 +12,15 @@ import java.util.List;
  * @param inWindow commit nằm trong khoảng thời gian được tính
  * @param contribution tổng điểm của commit (trước khi chia cho đồng tác giả)
  * @param reasons các lý do điểm bị điều chỉnh, viết cho người đọc báo cáo
+ * @param refactorings các refactoring RefactoringMiner tìm thấy
  */
 public record CommitReport(String sha, String memberId, List<String> coAuthorIds, Instant authoredAt,
                            String subject, boolean merge, boolean inWindow, List<FileReport> files,
-                           Contribution contribution, List<String> reasons) {
+                           Contribution contribution, List<String> reasons, List<String> refactorings) {
 
     public CommitReport {
         coAuthorIds = List.copyOf(coAuthorIds);
+        refactorings = List.copyOf(refactorings);
         files = List.copyOf(files);
         reasons = List.copyOf(reasons);
     }
@@ -37,5 +39,12 @@ public record CommitReport(String sha, String memberId, List<String> coAuthorIds
         ids.add(memberId);
         ids.addAll(coAuthorIds);
         return ids;
+    }
+
+    CommitReport voided(String reason) {
+        List<String> r = new ArrayList<>(reasons);
+        r.add(reason);
+        return new CommitReport(sha, memberId, coAuthorIds, authoredAt, subject, merge, inWindow, files,
+                Contribution.ZERO, r, refactorings);
     }
 }
