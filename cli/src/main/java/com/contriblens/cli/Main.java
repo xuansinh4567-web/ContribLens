@@ -19,6 +19,8 @@ import java.util.Locale;
 public final class Main {
 
     static final String VERSION = "0.1.0";
+    /** Số thành viên in ra console; báo cáo HTML luôn có đủ. */
+    static final int CONSOLE_ROWS = 20;
 
     private Main() {
     }
@@ -99,16 +101,17 @@ public final class Main {
                 "Thành viên", "Commit", "Dòng", "Blame", "Khối lượng", "Sống sót", "Kiểm thử", "Tài liệu");
         out.println(header);
         out.println("-".repeat(header.length()));
-        for (MemberSummary s : summary) {
-            if (s.bot()) {
-                continue;
-            }
+        List<MemberSummary> people = summary.stream().filter(s -> !s.bot()).toList();
+        for (MemberSummary s : people.subList(0, Math.min(CONSOLE_ROWS, people.size()))) {
             out.printf(Locale.ROOT, "%-24s %6.1f%% %6.1f%% %6.1f%% | %8.1f%% %7.1f%% %8.1f%% %7.1f%%%n",
                     truncate(s.name(), 24), s.commitsPct(), s.linesPct(), s.blamePct(),
                     s.volumePct(), s.survivalPct(), s.testsPct(), s.docsPct());
             for (String f : s.flags()) {
                 out.println("  ! " + f);
             }
+        }
+        if (people.size() > CONSOLE_ROWS) {
+            out.println("... và " + (people.size() - CONSOLE_ROWS) + " người khác, xem đủ trong report.html");
         }
         if (!r.blameAvailable()) {
             out.println("(Không chạy git blame: cột Blame và Sống sót bằng 0.)");
