@@ -59,7 +59,8 @@ Cột **Có AI** là phần điểm của mỗi người đến từ commit có 
 
 ## Tài liệu
 
-- [Kế hoạch triển khai](docs/KE_HOACH_TRIEN_KHAI.md): vấn đề, các công trình đã có, cách đo, thí nghiệm, kiến trúc, lộ trình.
+- [Kế hoạch triển khai](docs/KE_HOACH_TRIEN_KHAI.md): vấn đề, các công trình đã có, cách đo, thí nghiệm, kiến trúc.
+- [Kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md): lộ trình tới v1.0, gồm phần kiểm tra quy trình làm việc của nhóm.
 - [Kết quả thử kỹ thuật tuần 1](docs/spike.md): GumTree và RefactoringMiner trên lịch sử thật, tốc độ, các chiêu thổi phồng.
 
 ## Cấu trúc

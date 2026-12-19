@@ -3,6 +3,8 @@
 > Đo đóng góp thật của từng thành viên trong đồ án nhóm phần mềm: **khó thổi phồng, giải thích được bằng bằng chứng, và cảnh báo sớm khi còn kịp sửa.**
 >
 > "ContribLens" là tên tạm, đổi được. Kế hoạch viết ngày 19/12/2026.
+>
+> **Cập nhật:** lộ trình (mục 8) đã được thay bằng [Kế hoạch hoàn thiện](KE_HOACH_HOAN_THIEN.md), có thêm phần kiểm tra quy trình làm việc.
 
 ---
 
@@ -361,6 +363,8 @@ ContribLens/
 ---
 
 ## 8. Lộ trình và commit
+
+> Mục này đã được thay bằng [Kế hoạch hoàn thiện](KE_HOACH_HOAN_THIEN.md). Giai đoạn 0 và 1 bên dưới đã xong; các giai đoạn sau làm theo bản mới.
 
 Giả định làm một mình, khoảng 15 giờ mỗi tuần. Giữ cách làm như AutoTestFlow:
 - Mỗi chức năng một commit theo chuẩn Conventional Commits.
