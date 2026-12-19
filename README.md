@@ -4,7 +4,56 @@
 
 Thay vì đếm commit hay đếm dòng, ContribLens so cây cú pháp (AST) của code trước và sau mỗi commit, lọc bỏ những thay đổi không có ý nghĩa (định dạng lại code, file sinh tự động, đổi tên hàng loạt…) và chỉ ra commit cụ thể làm bằng chứng cho mọi con số.
 
-> **Trạng thái:** đang ở giai đoạn 0, thử kỹ thuật (spike). Chưa dùng được.
+> **Trạng thái:** xong giai đoạn 1 (lõi phân tích và dòng lệnh, `v0.1-core`). Chưa có giao diện web, cảnh báo hằng tuần hay benchmark.
+
+## Dùng thử
+
+Cần JDK 21, Maven 3.9 và `git` trên PATH (cho các chỉ số dựa trên blame).
+
+```bash
+mvn -B package -DskipTests
+java -jar cli/target/contriblens.jar analyze <thư mục repo> --out report
+```
+
+Kết quả: `report/report.html` để đọc và `report/report.json` cho công cụ khác. Chạy trên spring-petclinic (1.056 commit) mất khoảng 1 phút trên laptop.
+
+Các tùy chọn hay dùng:
+
+| Tùy chọn | Ý nghĩa |
+|---|---|
+| `--aliases nhom3.txt` | Ghép các email của cùng một người. Mỗi dòng: `Nguyễn Văn An = an@fpt.edu.vn, an@gmail.com, @annguyen` |
+| `--ignore "src/main/webapp/template/**"` | Bỏ qua thêm file (vd. template mua về), dùng nhiều lần được |
+| `--since 2026-09-07 --until 2026-12-20` | Chỉ tính commit trong học kỳ |
+| `--no-refactorings` | Không chạy RefactoringMiner: nhanh hơn, kém chính xác hơn |
+
+Gõ `java -jar cli/target/contriblens.jar --help` để xem đủ.
+
+## Đo những gì
+
+Báo cáo đặt các cách đếm thông thường cạnh cách đo của ContribLens để thấy chênh lệch:
+
+| Cột | Cách tính |
+|---|---|
+| Commit, Dòng | Số commit, số dòng thêm/xóa trên mọi file (như GitHub Insights) |
+| Blame | Số dòng ở bản cuối theo `git blame` (như RepoSense) |
+| **Khối lượng** | Câu lệnh và khai báo Java bị thêm, xóa, sửa, theo trọng số. Code ngôn ngữ khác tính theo dòng đã bỏ khoảng trắng (phân tích thô) |
+| **Sống sót** | Dòng code có nghĩa còn ở bản cuối, theo `git blame -w -M -C` trên các file đã lọc |
+| **Kiểm thử** | Như Khối lượng, cho code test |
+| **Tài liệu** | Javadoc và file tài liệu |
+
+Những gì không được tính hoặc tính rất ít:
+
+- Định dạng lại code, comment, import: 0.
+- File lock, thư viện chép vào, kết quả build, file sinh tự động, file nén, file nhị phân: bị loại, kèm lý do.
+- Đổi tên (theo RefactoringMiner): các chỗ sửa vì đổi tên tính 0, mỗi refactoring được 1 điểm, tối đa 10 mỗi commit.
+- Method chỉ chuyển sang chỗ khác: 0. Method chép lại thân của method đã có (từ 3 câu lệnh, kể cả khi đổi tên biến): hệ số 0,1.
+- Getter, setter, equals, hashCode, toString, constructor chỉ gán field: hệ số 0,1.
+- Hàm test không có assert: hệ số 0,1.
+- Commit và commit revert nó: cả hai 0.
+
+Commit có `Co-authored-by` được chia đều cho các tác giả. Thành viên có phần trăm số dòng lớn hơn 3 lần phần trăm khối lượng bị gắn cờ "Nghi thổi phồng" để giảng viên xem lại, không phải để trừ điểm tự động.
+
+**Giới hạn đã biết:** chỉ Java được phân tích theo AST; công việc ngoài git (thiết kế, họp, quản lý) không đo được; ai chuyển dấu `{` xuống dòng trên code của người khác vẫn được blame gán các dòng đó ở cột Sống sót.
 
 ## Tài liệu
 
@@ -14,14 +63,13 @@ Thay vì đếm commit hay đếm dòng, ContribLens so cây cú pháp (AST) c�
 ## Cấu trúc
 
 ```
-core/   Lõi phân tích, Java thuần (không Spring)
+core/   Lõi phân tích, Java thuần (không Spring): git, danh tính, lọc file, diff AST, chấm điểm
+cli/    Lệnh contriblens analyze, báo cáo JSON và HTML
 spike/  Mã thử kỹ thuật tuần 1 (dùng một lần)
 docs/   Kế hoạch và kết quả thử nghiệm
 ```
 
-## Build
-
-Cần JDK 21 và Maven 3.9 trở lên.
+## Build và test
 
 ```bash
 mvn -B verify

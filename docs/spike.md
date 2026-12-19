@@ -84,6 +84,9 @@ Kết quả khớp với dự đoán trong kế hoạch, và chỉ ra thêm mộ
 - **Ràng buộc phiên bản:** RefactoringMiner 3.2.1 được build với GumTree 4.1.0, JGit 7.8.1 và JDT 3.47.0. POM cha đã ghim đúng các phiên bản này. Chưa nâng JGit lên 8.0.
 - **Lỗi đóng gói nhỏ:** jar của RefactoringMiner chứa sẵn `logback.xml`, nên logback cảnh báo trùng cấu hình. Ứng dụng phải tự cấu hình log rõ ràng.
 
+- **Đã loại bớt (sau tuần 1):** dùng `exclusions` trong POM cha còn 49 jar, khoảng 129 MB. Không loại được Kotlin, CDT, phần lõi swc4j và jsoup vì bộ phân tích Java vẫn gọi tới chúng; chỉ bỏ được 4 jar native của swc4j, fastutil, logback, p4java, ANTLR và vài thư viện web. Kết quả trên các ca tổng hợp và trên petclinic (1.460 refactoring) giống hệt bản đầy đủ.
+- **Ràng buộc mới từ việc loại bớt:** thiếu jar native nên RefactoringMiner không phân tích được file JavaScript. Lõi chỉ đưa file `.java` vào `detectAtFileContents`, không gọi `detectAll` trên cả repo.
+
 ## Quyết định
 
 1. **Dùng GumTree (`gen.jdt`) làm lõi diff AST.**
@@ -100,7 +103,7 @@ Kết quả khớp với dự đoán trong kế hoạch, và chỉ ra thêm mộ
 
 - **Cài thử AutoVCS:** việc này cần chạy mã của bên thứ ba nên để sang giai đoạn benchmark, khi cần nó làm phương pháp so sánh.
 - **Đọc kỹ bài Git Reporter.**
-- **Gộp email theo người:** petclinic có 171 email chưa gộp. Đây là việc của giai đoạn 1.
+- **Gộp email theo người:** petclinic có 171 email chưa gộp. Đã làm ở giai đoạn 1 (file alias, tài khoản GitHub, gộp theo tên): còn 158 thành viên.
 
 ## Chạy lại
 
