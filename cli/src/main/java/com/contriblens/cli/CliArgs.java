@@ -1,0 +1,87 @@
+package com.contriblens.cli;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Tham số của lệnh {@code analyze}. */
+record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant since, Instant until,
+               boolean refactorings, boolean blame, boolean mergeByName) {
+
+    static final String USAGE = """
+            Cách dùng: contriblens analyze <thư mục repo> [tùy chọn]
+
+            Tùy chọn:
+              --out <thư mục>       nơi ghi report.json và report.html (mặc định: contriblens-report)
+              --aliases <file>      file ghép danh tính, mỗi dòng "Tên = email1, email2, @github"
+              --ignore <glob>       bỏ qua thêm các file khớp mẫu, dùng nhiều lần được
+                                    (vd. --ignore "src/main/webapp/template/**")
+              --since <ngày>        chỉ tính commit từ ngày này (yyyy-MM-dd)
+              --until <ngày>        chỉ tính commit trước ngày này (yyyy-MM-dd)
+              --no-refactorings     không chạy RefactoringMiner (nhanh hơn, kém chính xác hơn)
+              --no-blame            không chạy git blame (bỏ các cột Blame và Sống sót)
+              --no-name-merge       không tự gộp các danh tính trùng tên
+              -h, --help            in hướng dẫn này
+              --version             in phiên bản
+            """;
+
+    static CliArgs parse(List<String> args) {
+        Path repo = null;
+        Path out = Path.of("contriblens-report");
+        Path aliases = null;
+        List<String> ignore = new ArrayList<>();
+        Instant since = null;
+        Instant until = null;
+        boolean refactorings = true;
+        boolean blame = true;
+        boolean mergeByName = true;
+        for (int i = 0; i < args.size(); i++) {
+            String a = args.get(i);
+            switch (a) {
+                case "--out" -> out = Path.of(value(args, ++i, a));
+                case "--aliases" -> aliases = Path.of(value(args, ++i, a));
+                case "--ignore" -> ignore.add(value(args, ++i, a));
+                case "--since" -> since = date(value(args, ++i, a), a);
+                case "--until" -> until = date(value(args, ++i, a), a);
+                case "--no-refactorings" -> refactorings = false;
+                case "--no-blame" -> blame = false;
+                case "--no-name-merge" -> mergeByName = false;
+                default -> {
+                    if (a.startsWith("-")) {
+                        throw new IllegalArgumentException("Tùy chọn không hợp lệ: " + a);
+                    }
+                    if (repo != null) {
+                        throw new IllegalArgumentException("Chỉ phân tích một repo mỗi lần, thừa: " + a);
+                    }
+                    repo = Path.of(a);
+                }
+            }
+        }
+        if (repo == null) {
+            throw new IllegalArgumentException("Thiếu thư mục repo cần phân tích");
+        }
+        if (since != null && until != null && !since.isBefore(until)) {
+            throw new IllegalArgumentException("--since phải trước --until");
+        }
+        return new CliArgs(repo, out, aliases, List.copyOf(ignore), since, until, refactorings, blame, mergeByName);
+    }
+
+    private static String value(List<String> args, int i, String option) {
+        if (i >= args.size() || args.get(i).startsWith("--")) {
+            throw new IllegalArgumentException("Thiếu giá trị cho " + option);
+        }
+        return args.get(i);
+    }
+
+    private static Instant date(String s, String option) {
+        try {
+            return LocalDate.parse(s).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(option + " cần ngày dạng yyyy-MM-dd, nhận được: " + s);
+        }
+    }
+}

@@ -1,0 +1,50 @@
+package com.contriblens.core.analysis;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * Phần trăm của một thành viên theo từng cách đo, so với cả nhóm (không tính bot).
+ *
+ * @param commitsPct theo số commit
+ * @param linesPct theo số dòng thêm/xóa, không lọc gì
+ * @param blamePct theo {@code git blame} thường ở HEAD
+ * @param volumePct ContribLens: khối lượng code chính
+ * @param survivalPct ContribLens: dòng code còn sống ở HEAD
+ * @param testsPct ContribLens: kiểm thử
+ * @param docsPct ContribLens: tài liệu
+ * @param flags cảnh báo cần người xem xét, không phải kết luận
+ */
+public record MemberSummary(String id, String name, boolean bot, double commitsPct, double linesPct, double blamePct,
+                            double volumePct, double survivalPct, double testsPct, double docsPct,
+                            List<String> flags) {
+
+    /** Tỉ lệ giữa phần trăm theo dòng và phần trăm khối lượng từ đó trở lên thì gắn cờ nghi thổi phồng. */
+    public static final double INFLATION_RATIO = 3.0;
+    /** Không gắn cờ cho người có phần trăm theo dòng nhỏ hơn mức này: chênh lệch nhỏ không đáng xem. */
+    public static final double INFLATION_MIN_LINES_PCT = 10.0;
+
+    public static final String FLAG_INFLATED = "Nghi thổi phồng";
+
+    public static List<MemberSummary> of(AnalysisReport r) {
+        List<MemberSummary> result = new ArrayList<>();
+        for (MemberReport m : r.members()) {
+            double lines = r.share(m, x -> x.baselines().linesChanged());
+            double volume = r.share(m, x -> x.contribution().volume());
+            List<String> flags = new ArrayList<>();
+            if (!m.member().bot() && lines >= INFLATION_MIN_LINES_PCT && lines > INFLATION_RATIO * volume) {
+                flags.add(FLAG_INFLATED + String.format(java.util.Locale.ROOT,
+                        ": %.0f%% số dòng nhưng chỉ %.0f%% khối lượng code", lines, volume));
+            }
+            result.add(new MemberSummary(m.id(), m.member().displayName(), m.member().bot(),
+                    r.share(m, x -> x.baselines().commits()), lines,
+                    r.share(m, x -> x.baselines().blameLines()), volume,
+                    r.share(m, x -> x.survivingLines()),
+                    r.share(m, x -> x.contribution().tests()),
+                    r.share(m, x -> x.contribution().docs()), List.copyOf(flags)));
+        }
+        result.sort(Comparator.comparing(MemberSummary::bot).thenComparing(Comparator.comparingDouble(MemberSummary::volumePct).reversed()));
+        return result;
+    }
+}

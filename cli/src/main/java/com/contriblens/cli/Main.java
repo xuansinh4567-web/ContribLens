@@ -1,0 +1,121 @@
+package com.contriblens.cli;
+
+import com.contriblens.core.analysis.AnalysisOptions;
+import com.contriblens.core.analysis.AnalysisReport;
+import com.contriblens.core.analysis.Analyzer;
+import com.contriblens.core.analysis.MemberSummary;
+import com.contriblens.core.identity.Aliases;
+
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/** Điểm vào dòng lệnh. */
+public final class Main {
+
+    static final String VERSION = "0.1.0";
+
+    private Main() {
+    }
+
+    public static void main(String[] args) {
+        PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+        PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
+        System.exit(run(args, out, err));
+    }
+
+    /** Chạy lệnh và trả về mã thoát: 0 thành công, 1 lỗi khi phân tích, 2 sai cách dùng. */
+    static int run(String[] args, PrintStream out, PrintStream err) {
+        List<String> list = Arrays.asList(args);
+        if (list.isEmpty() || list.contains("-h") || list.contains("--help")) {
+            out.print(CliArgs.USAGE);
+            return list.isEmpty() ? 2 : 0;
+        }
+        if (list.contains("--version")) {
+            out.println("contriblens " + VERSION + " (thuật toán " + AnalysisReport.ALGORITHM_VERSION + ")");
+            return 0;
+        }
+        if (!list.get(0).equals("analyze")) {
+            err.println("Lệnh không hợp lệ: " + list.get(0) + ". Hiện chỉ có lệnh analyze.");
+            err.print(CliArgs.USAGE);
+            return 2;
+        }
+
+        CliArgs a;
+        Aliases aliases = Aliases.empty();
+        try {
+            a = CliArgs.parse(list.subList(1, list.size()));
+            if (a.aliases() != null) {
+                aliases = Aliases.parse(Files.readString(a.aliases(), StandardCharsets.UTF_8));
+            }
+        } catch (IllegalArgumentException e) {
+            err.println(e.getMessage());
+            err.println("Gõ contriblens --help để xem cách dùng.");
+            return 2;
+        } catch (IOException e) {
+            err.println("Không đọc được file alias: " + e.getMessage());
+            return 2;
+        }
+
+        AnalysisOptions options = AnalysisOptions.defaults()
+                .withAliases(aliases)
+                .withIgnoreGlobs(a.ignore())
+                .withWindow(a.since(), a.until())
+                .withRefactorings(a.refactorings())
+                .withBlame(a.blame())
+                .withMergeByName(a.mergeByName());
+        try {
+            long start = System.nanoTime();
+            out.println("Đang phân tích " + a.repo().toAbsolutePath().normalize() + " ...");
+            AnalysisReport report = new Analyzer(options).analyze(a.repo());
+            List<MemberSummary> summary = MemberSummary.of(report);
+
+            Files.createDirectories(a.out());
+            Path json = a.out().resolve("report.json");
+            Path html = a.out().resolve("report.html");
+            JsonReport.write(report, summary, json);
+            Files.writeString(html, HtmlReport.render(report, summary), StandardCharsets.UTF_8);
+
+            printSummary(report, summary, out);
+            out.printf(Locale.ROOT, "%nXong sau %.1f giây.%n", (System.nanoTime() - start) / 1e9);
+            out.println("  " + html.toAbsolutePath().normalize());
+            out.println("  " + json.toAbsolutePath().normalize());
+            return 0;
+        } catch (IOException | RuntimeException e) {
+            err.println("Phân tích lỗi: " + e.getMessage());
+            return 1;
+        }
+    }
+
+    private static void printSummary(AnalysisReport r, List<MemberSummary> summary, PrintStream out) {
+        long commits = r.commits().stream().filter(c -> c.inWindow() && !c.merge()).count();
+        out.printf("%d commit, %d thành viên.%n%n", commits, summary.stream().filter(s -> !s.bot()).count());
+        String header = String.format(Locale.ROOT, "%-24s %7s %7s %7s | %9s %8s %9s %8s",
+                "Thành viên", "Commit", "Dòng", "Blame", "Khối lượng", "Sống sót", "Kiểm thử", "Tài liệu");
+        out.println(header);
+        out.println("-".repeat(header.length()));
+        for (MemberSummary s : summary) {
+            if (s.bot()) {
+                continue;
+            }
+            out.printf(Locale.ROOT, "%-24s %6.1f%% %6.1f%% %6.1f%% | %8.1f%% %7.1f%% %8.1f%% %7.1f%%%n",
+                    truncate(s.name(), 24), s.commitsPct(), s.linesPct(), s.blamePct(),
+                    s.volumePct(), s.survivalPct(), s.testsPct(), s.docsPct());
+            for (String f : s.flags()) {
+                out.println("  ! " + f);
+            }
+        }
+        if (!r.blameAvailable()) {
+            out.println("(Không chạy git blame: cột Blame và Sống sót bằng 0.)");
+        }
+    }
+
+    private static String truncate(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+    }
+}
