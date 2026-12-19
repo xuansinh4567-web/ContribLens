@@ -47,6 +47,54 @@ public final class GitRepository implements AutoCloseable {
         return repo.isBare() ? null : repo.getWorkTree().toPath();
     }
 
+    /** Nhánh được phân tích: tên dễ đọc và commit ở đầu nhánh. */
+    public record Target(String name, String commit) {
+    }
+
+    /**
+     * Tìm nhánh cần phân tích. Có tên thì thử nhánh local, rồi nhánh remote cùng tên, rồi bất kỳ revision nào
+     * git hiểu được (tag, sha). Không có tên thì dùng nhánh mặc định của remote ({@code origin/HEAD}),
+     * rồi {@code main}, {@code master}, cuối cùng là HEAD. Không phụ thuộc nhánh đang checkout.
+     */
+    public Target resolveTarget(String branch) throws IOException {
+        if (branch != null && !branch.isBlank()) {
+            for (String ref : List.of("refs/heads/" + branch, "refs/remotes/" + branch, "refs/remotes/origin/" + branch)) {
+                org.eclipse.jgit.lib.Ref r = repo.exactRef(ref);
+                if (r != null && r.getObjectId() != null) {
+                    return new Target(org.eclipse.jgit.lib.Repository.shortenRefName(ref), peel(r.getObjectId()));
+                }
+            }
+            ObjectId id = repo.resolve(branch);
+            if (id == null) {
+                throw new IOException("Không tìm thấy nhánh hay revision: " + branch);
+            }
+            return new Target(branch, peel(id));
+        }
+        org.eclipse.jgit.lib.Ref originHead = repo.exactRef("refs/remotes/origin/HEAD");
+        if (originHead != null && originHead.isSymbolic() && originHead.getObjectId() != null) {
+            return new Target(org.eclipse.jgit.lib.Repository.shortenRefName(originHead.getTarget().getName()),
+                    peel(originHead.getObjectId()));
+        }
+        for (String ref : List.of("refs/heads/main", "refs/heads/master", "refs/remotes/origin/main", "refs/remotes/origin/master")) {
+            org.eclipse.jgit.lib.Ref r = repo.exactRef(ref);
+            if (r != null && r.getObjectId() != null) {
+                return new Target(org.eclipse.jgit.lib.Repository.shortenRefName(ref), peel(r.getObjectId()));
+            }
+        }
+        return new Target("HEAD", head());
+    }
+
+    /** Nhánh đang checkout (tên ngắn), hoặc sha nếu đang ở trạng thái detached. */
+    public String currentBranch() throws IOException {
+        return repo.getBranch();
+    }
+
+    private String peel(ObjectId id) throws IOException {
+        try (RevWalk walk = new RevWalk(repo)) {
+            return walk.parseCommit(id).name();
+        }
+    }
+
     /** Id của commit HEAD. */
     public String head() throws IOException {
         ObjectId id = repo.resolve("HEAD");
@@ -61,6 +109,11 @@ public final class GitRepository implements AutoCloseable {
      * Commit thường được diff với commit cha; commit đầu tiên được diff với cây rỗng.
      */
     public List<CommitInfo> history() throws IOException {
+        return history(head());
+    }
+
+    /** Như {@link #history()} nhưng đi từ commit {@code start} thay vì HEAD. */
+    public List<CommitInfo> history(String start) throws IOException {
         List<CommitInfo> result = new ArrayList<>();
         try (RevWalk walk = new RevWalk(repo);
              DiffFormatter df = new DiffFormatter(DisabledOutputStream.INSTANCE)) {
@@ -68,7 +121,7 @@ public final class GitRepository implements AutoCloseable {
             df.setDiffComparator(RawTextComparator.DEFAULT);
             df.setDetectRenames(true);
 
-            walk.markStart(walk.parseCommit(repo.resolve(head())));
+            walk.markStart(walk.parseCommit(ObjectId.fromString(start)));
             walk.sort(RevSort.TOPO);
             walk.sort(RevSort.REVERSE, true);
             for (RevCommit c : walk) {
@@ -194,10 +247,15 @@ public final class GitRepository implements AutoCloseable {
 
     /** Mọi file đang có ở HEAD. */
     public List<TrackedFile> filesAtHead() throws IOException {
+        return filesAt(head());
+    }
+
+    /** Mọi file có trong commit {@code commit}. */
+    public List<TrackedFile> filesAt(String commit) throws IOException {
         List<TrackedFile> files = new ArrayList<>();
         try (RevWalk walk = new RevWalk(repo);
              org.eclipse.jgit.treewalk.TreeWalk tw = new org.eclipse.jgit.treewalk.TreeWalk(repo)) {
-            tw.addTree(walk.parseCommit(repo.resolve(head())).getTree());
+            tw.addTree(walk.parseCommit(ObjectId.fromString(commit)).getTree());
             tw.setRecursive(true);
             while (tw.next()) {
                 if (tw.getFileMode(0).getObjectType() != org.eclipse.jgit.lib.Constants.OBJ_BLOB) {

@@ -6,12 +6,16 @@ import java.util.Optional;
 import java.util.function.ToDoubleFunction;
 
 /**
- * Toàn bộ kết quả một lần phân tích. Cùng repo, cùng HEAD, cùng {@link #algorithmVersion()} và tùy chọn
- * thì luôn cho cùng kết quả (trừ {@link #analyzedAt()}).
+ * Toàn bộ kết quả một lần phân tích. Cùng repo, cùng commit đầu nhánh, cùng {@link #algorithmVersion()} và tùy chọn
+ * thì luôn cho cùng kết quả (trừ {@link #analyzedAt()} và {@link #timings()}).
+ *
+ * <p>{@code head} là commit ở đầu nhánh được phân tích ({@code branch}), không nhất thiết là HEAD của thư mục làm việc.
+ * {@code timings} là số giây của từng bước, theo thứ tự chạy.
  */
 public record AnalysisReport(String algorithmVersion, Weights weights, String repository, String head, Instant analyzedAt,
                              Instant since, Instant until, boolean blameAvailable,
-                             List<MemberReport> members, List<CommitReport> commits, List<String> notes) {
+                             List<MemberReport> members, List<CommitReport> commits, List<String> notes,
+                             String branch, java.util.Map<String, Double> timings) {
 
     public static final String ALGORITHM_VERSION = "0.1.0";
 

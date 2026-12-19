@@ -30,9 +30,22 @@ public final class Analyzer {
     }
 
     public AnalysisReport analyze(Path repoDir) throws IOException {
+        Progress progress = options.progress();
+        Map<String, Double> timings = new java.util.LinkedHashMap<>();
         try (GitRepository repo = GitRepository.open(repoDir)) {
-            List<CommitInfo> history = repo.history();
             List<String> notes = new ArrayList<>();
+            GitRepository.Target target = repo.resolveTarget(options.branch());
+            String current = repo.currentBranch();
+            if (current != null && !target.name().equals(current) && !target.name().endsWith("/" + current)
+                    && !target.commit().equals(current) && !"HEAD".equals(target.name())) {
+                notes.add("Thư mục làm việc đang ở nhánh " + current + "; báo cáo phân tích nhánh " + target.name()
+                        + ". Dùng --branch để chọn nhánh khác.");
+            }
+
+            long t = System.nanoTime();
+            progress.start("Đọc lịch sử commit", -1);
+            List<CommitInfo> history = repo.history(target.commit());
+            t = lap(timings, "Đọc lịch sử và diff", t, progress);
 
             List<Person> people = new ArrayList<>();
             for (CommitInfo c : history) {
@@ -47,7 +60,9 @@ public final class Analyzer {
                     options.refactorings() ? new RefactoringDetector() : null);
             List<CommitReport> commits = new ArrayList<>();
             Map<String, String> aiConfig = new java.util.LinkedHashMap<>(); // gốc cấu hình AI → ai thêm, khi nào
+            progress.start("Chấm điểm từng commit", history.size());
             for (CommitInfo c : history) {
+                progress.advance();
                 Member author = identities.resolve(c.author());
                 List<Person> coPeople = CoAuthors.parse(c.message());
                 // Trợ lý AI đồng tác giả không được chia điểm: commit được đánh dấu "có AI" thay vào đó.
@@ -68,6 +83,14 @@ public final class Analyzer {
                     }
                 }
             }
+            double rm = scorer.refactoringSeconds();
+            double scoring = (System.nanoTime() - t) / 1e9;
+            timings.put("Chấm điểm (AST)", round(scoring - rm));
+            if (options.refactorings()) {
+                timings.put("RefactoringMiner", round(rm));
+            }
+            progress.finish(scoring);
+            t = System.nanoTime();
             boolean anyAi = commits.stream().anyMatch(c -> !c.aiAgents().isEmpty());
             if (!aiConfig.isEmpty()) {
                 notes.add("Repo có file cấu hình trợ lý AI, dấu hiệu nhóm có dùng AI khi viết code: "
@@ -105,8 +128,11 @@ public final class Analyzer {
                 if (repo.workTree() != null && GitBlame.available()) {
                     blameAvailable = true;
                     GitBlame blame = new GitBlame(repo.workTree());
-                    String head = repo.head();
-                    for (GitRepository.TrackedFile f : repo.filesAtHead()) {
+                    String head = target.commit();
+                    List<GitRepository.TrackedFile> files = repo.filesAt(head);
+                    progress.start("git blame", files.size());
+                    for (GitRepository.TrackedFile f : files) {
+                        progress.advance();
                         if (f.binary()) {
                             continue;
                         }
@@ -122,6 +148,7 @@ public final class Analyzer {
                             }
                         }
                     }
+                    t = lap(timings, "git blame", t, progress);
                 } else {
                     notes.add("Không chạy được git blame (không có git dòng lệnh hoặc repo bare): bỏ qua các chỉ số dựa trên blame.");
                 }
@@ -136,8 +163,19 @@ public final class Analyzer {
                         surviving.getOrDefault(e.getKey().id(), 0L)));
             }
             return new AnalysisReport(AnalysisReport.ALGORITHM_VERSION, options.weights(), repoDir.toAbsolutePath().normalize().toString(),
-                    repo.head(), Instant.now(), options.since(), options.until(), blameAvailable,
-                    members, commits, notes);
+                    target.commit(), Instant.now(), options.since(), options.until(), blameAvailable,
+                    members, commits, notes, target.name(), timings);
         }
+    }
+
+    private static long lap(Map<String, Double> timings, String stage, long start, Progress progress) {
+        double seconds = (System.nanoTime() - start) / 1e9;
+        timings.put(stage, round(seconds));
+        progress.finish(seconds);
+        return System.nanoTime();
+    }
+
+    private static double round(double seconds) {
+        return Math.round(seconds * 10) / 10.0;
     }
 }

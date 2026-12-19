@@ -19,6 +19,38 @@ class GitRepositoryTest {
     Path dir;
 
     @Test
+    void picksTheDefaultBranchNotTheCheckedOutOne() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            String onMain = t.write("a.txt", "a\n").commit("An", "an@x.vn", "init");
+            t.branch("feature/x");
+            String onFeature = t.write("b.txt", "b\n").commit("An", "an@x.vn", "wip");
+
+            try (GitRepository repo = GitRepository.open(dir)) {
+                assertEquals("feature/x", repo.currentBranch());
+                assertEquals(new GitRepository.Target("main", onMain), repo.resolveTarget(null));
+                assertEquals(new GitRepository.Target("feature/x", onFeature), repo.resolveTarget("feature/x"));
+                assertEquals(1, repo.history(repo.resolveTarget(null).commit()).size());
+                assertEquals(1, repo.filesAt(onMain).size());
+                assertThrows(java.io.IOException.class, () -> repo.resolveTarget("khong-co"));
+            }
+        }
+    }
+
+    @Test
+    void prefersTheRemoteDefaultBranch() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            String first = t.write("a.txt", "a\n").commit("An", "an@x.vn", "init");
+            t.write("a.txt", "a2\n").commit("An", "an@x.vn", "local only, not pushed");
+            t.ref("refs/remotes/origin/develop", first).symbolicRef("refs/remotes/origin/HEAD", "refs/remotes/origin/develop");
+
+            try (GitRepository repo = GitRepository.open(dir)) {
+                assertEquals(new GitRepository.Target("origin/develop", first), repo.resolveTarget(null));
+                assertEquals("origin/develop", repo.resolveTarget("develop").name());
+            }
+        }
+    }
+
+    @Test
     void readsHistoryOldestFirstWithLineCounts() throws Exception {
         try (TestRepo t = TestRepo.init(dir)) {
             String first = t.write("a.txt", "1\n2\n3\n").commit("An", "an@x.vn", "first");

@@ -70,13 +70,19 @@ final class HtmlReport {
                 .append("<title>ContribLens · ").append(esc(repoName)).append("</title>\n<style>").append(CSS).append("</style>\n</head>\n<body>\n<main>\n");
 
         h.append("<h1>Báo cáo đóng góp: ").append(esc(repoName)).append("</h1>\n");
-        h.append("<p class=\"meta\">HEAD <code>").append(esc(r.head().substring(0, 7))).append("</code> · phân tích lúc ")
+        h.append("<p class=\"meta\">Nhánh <code>").append(esc(r.branch())).append("</code> tại commit <code>")
+                .append(esc(r.head().substring(0, 7))).append("</code> · phân tích lúc ")
                 .append(DATE.format(r.analyzedAt())).append(" · thuật toán ").append(esc(r.algorithmVersion()));
         if (r.since() != null || r.until() != null) {
             h.append(" · khoảng thời gian ").append(r.since() == null ? "đầu" : DAY.format(r.since()))
                     .append(" → ").append(r.until() == null ? "nay" : DAY.format(r.until()));
         }
         h.append("</p>\n");
+        if (r.timings() != null && !r.timings().isEmpty()) {
+            h.append("<p class=\"small\">Thời gian chạy: ").append(esc(r.timings().entrySet().stream()
+                    .map(e -> e.getKey() + " " + ConsoleProgress.duration(e.getValue()))
+                    .collect(java.util.stream.Collectors.joining(" · ")))).append("</p>\n");
+        }
         h.append("<div class=\"note\">Các con số là <b>bằng chứng để đối chiếu</b>, không phải điểm tự động. ")
                 .append("Mỗi chỉ số đều kèm danh sách commit và lý do bên dưới để kiểm tra lại. ")
                 .append("Công việc không nằm trong git (thiết kế, họp, quản lý) không được đo ở đây.</div>\n");

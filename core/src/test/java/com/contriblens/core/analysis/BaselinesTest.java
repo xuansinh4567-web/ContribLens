@@ -22,6 +22,32 @@ class BaselinesTest {
     Path dir;
 
     @Test
+    void analyzesTheMainBranchEvenWhenAFeatureBranchIsCheckedOut() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write("App.java", "class App {}\n").commit("An", "an@x.vn", "init");
+            t.branch("feature/x").write("B.java", "class B {}\n").commit("Binh", "binh@x.vn", "unmerged work");
+
+            java.util.List<String> stages = new java.util.ArrayList<>();
+            Progress recorder = new Progress() {
+                public void start(String stage, int total) { stages.add(stage + ":" + total); }
+                public void advance() { }
+                public void finish(double seconds) { }
+            };
+            AnalysisReport r = new Analyzer(AnalysisOptions.defaults().withBlame(false).withProgress(recorder)).analyze(dir);
+            assertEquals("main", r.branch());
+            assertEquals(1, r.commits().size(), "commit chưa merge không được tính");
+            assertTrue(r.member("binh@x.vn").isEmpty());
+            assertTrue(r.notes().stream().anyMatch(n -> n.contains("đang ở nhánh feature/x")), r.notes().toString());
+            assertTrue(stages.contains("Chấm điểm từng commit:1"), stages.toString());
+            assertTrue(r.timings().containsKey("Chấm điểm (AST)"), r.timings().toString());
+
+            AnalysisReport feature = new Analyzer(AnalysisOptions.defaults().withBlame(false).withBranch("feature/x")).analyze(dir);
+            assertEquals(2, feature.commits().size());
+            assertTrue(feature.notes().stream().noneMatch(n -> n.contains("đang ở nhánh")));
+        }
+    }
+
+    @Test
     void countsCommitsAndLinesNaivelyPerMember() throws Exception {
         try (TestRepo t = TestRepo.init(dir)) {
             t.write("App.java", "class App {}\n").commit("An", "an@x.vn", "init");

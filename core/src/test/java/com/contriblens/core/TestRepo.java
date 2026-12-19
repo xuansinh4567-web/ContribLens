@@ -37,6 +37,29 @@ public final class TestRepo implements AutoCloseable {
         return dir;
     }
 
+    /** Tạo hoặc ghi đè ref {@code name} (vd. {@code refs/remotes/origin/main}) trỏ tới commit {@code sha}. */
+    public TestRepo ref(String name, String sha) {
+        try {
+            org.eclipse.jgit.lib.RefUpdate u = git.getRepository().updateRef(name);
+            u.setNewObjectId(org.eclipse.jgit.lib.ObjectId.fromString(sha));
+            u.setForceUpdate(true);
+            u.update();
+            return this;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Tạo ref tượng trưng {@code name} trỏ tới ref {@code target} (như {@code origin/HEAD}). */
+    public TestRepo symbolicRef(String name, String target) {
+        try {
+            git.getRepository().updateRef(name).link(target);
+            return this;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     public TestRepo write(String path, String content) {
         try {
             Path f = dir.resolve(path);

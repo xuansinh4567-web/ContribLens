@@ -33,6 +33,7 @@ final class CommitScorer {
     private final FileClassifier classifier;
     private final Weights weights;
     private final RefactoringDetector refactorings;
+    private long refactoringNanos;
     private final JavaDiffer differ = new JavaDiffer();
     private final Set<Long> knownBodies = new HashSet<>();
 
@@ -47,6 +48,11 @@ final class CommitScorer {
     }
 
     /** Kết quả chấm một commit. */
+    /** Tổng thời gian đã dành cho RefactoringMiner, tính bằng giây. */
+    double refactoringSeconds() {
+        return refactoringNanos / 1e9;
+    }
+
     record Scored(List<FileReport> files, Contribution contribution, List<String> reasons, List<String> refactorings) {
     }
 
@@ -78,7 +84,9 @@ final class CommitScorer {
                 if (j.change().oldPath() != null) before.put(j.change().oldPath(), j.before());
                 if (j.change().newPath() != null) after.put(j.change().newPath(), j.after());
             }
+            long t0 = System.nanoTime();
             found = refactorings.detect(before, after);
+            refactoringNanos += System.nanoTime() - t0;
             if (found.error() != null) {
                 reasons.add("RefactoringMiner lỗi, bỏ qua bước nhận diện refactoring: " + found.error());
             }

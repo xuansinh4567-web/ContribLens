@@ -10,12 +10,14 @@ import java.util.List;
 
 /** Tham số của lệnh {@code analyze}. */
 record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant since, Instant until,
-               boolean refactorings, boolean blame, boolean mergeByName) {
+               boolean refactorings, boolean blame, boolean mergeByName, String branch, boolean quiet) {
 
     static final String USAGE = """
             Cách dùng: contriblens analyze <thư mục repo> [tùy chọn]
 
             Tùy chọn:
+              --branch <nhánh>      nhánh cần phân tích (mặc định: nhánh mặc định của remote,
+                                    rồi main, master; không phụ thuộc nhánh đang checkout)
               --out <thư mục>       nơi ghi report.json và report.html (mặc định: contriblens-report)
               --aliases <file>      file ghép danh tính, mỗi dòng "Tên = email1, email2, @github"
               --ignore <glob>       bỏ qua thêm các file khớp mẫu, dùng nhiều lần được
@@ -25,6 +27,7 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
               --no-refactorings     không chạy RefactoringMiner (nhanh hơn, kém chính xác hơn)
               --no-blame            không chạy git blame (bỏ các cột Blame và Sống sót)
               --no-name-merge       không tự gộp các danh tính trùng tên
+              --quiet               không in tiến độ
               -h, --help            in hướng dẫn này
               --version             in phiên bản
             """;
@@ -39,6 +42,8 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
         boolean refactorings = true;
         boolean blame = true;
         boolean mergeByName = true;
+        String branch = null;
+        boolean quiet = false;
         for (int i = 0; i < args.size(); i++) {
             String a = args.get(i);
             switch (a) {
@@ -50,6 +55,8 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
                 case "--no-refactorings" -> refactorings = false;
                 case "--no-blame" -> blame = false;
                 case "--no-name-merge" -> mergeByName = false;
+                case "--branch" -> branch = value(args, ++i, a);
+                case "--quiet" -> quiet = true;
                 default -> {
                     if (a.startsWith("-")) {
                         throw new IllegalArgumentException("Tùy chọn không hợp lệ: " + a);
@@ -67,7 +74,8 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
         if (since != null && until != null && !since.isBefore(until)) {
             throw new IllegalArgumentException("--since phải trước --until");
         }
-        return new CliArgs(repo, out, aliases, List.copyOf(ignore), since, until, refactorings, blame, mergeByName);
+        return new CliArgs(repo, out, aliases, List.copyOf(ignore), since, until, refactorings, blame, mergeByName,
+                branch, quiet);
     }
 
     private static String value(List<String> args, int i, String option) {

@@ -81,6 +81,7 @@ class MainTest {
         assertEquals(2, run("analyze", ".", "--since", "01/10/2026"));
         assertTrue(err.toString(StandardCharsets.UTF_8).contains("yyyy-MM-dd"));
         assertEquals(2, run("analyze", ".", "--wat"));
+        assertEquals(2, run("analyze", ".", "--branch"));
         assertEquals(0, run("--help"));
         assertEquals(0, run("--version"));
     }

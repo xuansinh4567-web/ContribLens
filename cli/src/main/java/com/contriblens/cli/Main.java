@@ -70,7 +70,9 @@ public final class Main {
                 .withWindow(a.since(), a.until())
                 .withRefactorings(a.refactorings())
                 .withBlame(a.blame())
-                .withMergeByName(a.mergeByName());
+                .withMergeByName(a.mergeByName())
+                .withBranch(a.branch())
+                .withProgress(a.quiet() ? null : new ConsoleProgress(err, System.console() != null));
         try {
             long start = System.nanoTime();
             out.println("Đang phân tích " + a.repo().toAbsolutePath().normalize() + " ...");
@@ -83,6 +85,12 @@ public final class Main {
             JsonReport.write(report, summary, json);
             Files.writeString(html, HtmlReport.render(report, summary), StandardCharsets.UTF_8);
 
+            out.println("Nhánh " + report.branch() + " (commit " + report.head().substring(0, 7) + ").");
+            for (String note : report.notes()) {
+                if (note.startsWith("Thư mục làm việc đang ở nhánh")) {
+                    out.println("! " + note);
+                }
+            }
             printSummary(report, summary, out);
             out.printf(Locale.ROOT, "%nXong sau %.1f giây.%n", (System.nanoTime() - start) / 1e9);
             out.println("  " + html.toAbsolutePath().normalize());
