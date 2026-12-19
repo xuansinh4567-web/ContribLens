@@ -1,0 +1,151 @@
+package com.contriblens.core.git;
+
+import org.eclipse.jgit.diff.DiffEntry;
+import org.eclipse.jgit.diff.DiffFormatter;
+import org.eclipse.jgit.diff.Edit;
+import org.eclipse.jgit.diff.RawTextComparator;
+import org.eclipse.jgit.lib.AbbreviatedObjectId;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectReader;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.patch.FileHeader;
+import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevSort;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
+import org.eclipse.jgit.treewalk.AbstractTreeIterator;
+import org.eclipse.jgit.treewalk.CanonicalTreeParser;
+import org.eclipse.jgit.treewalk.EmptyTreeIterator;
+import org.eclipse.jgit.util.io.DisabledOutputStream;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Đọc lịch sử commit và nội dung file của một repo git, chỉ đọc, không sửa gì trong repo. */
+public final class GitRepository implements AutoCloseable {
+
+    private final Repository repo;
+
+    private GitRepository(Repository repo) {
+        this.repo = repo;
+    }
+
+    /** Mở repo chứa thư mục {@code dir} (tìm ngược lên thư mục cha như lệnh git). */
+    public static GitRepository open(Path dir) throws IOException {
+        FileRepositoryBuilder builder = new FileRepositoryBuilder().findGitDir(dir.toFile());
+        if (builder.getGitDir() == null) {
+            throw new IOException("Không tìm thấy repo git ở " + dir);
+        }
+        return new GitRepository(builder.build());
+    }
+
+    /** Thư mục làm việc của repo, hoặc {@code null} với repo bare. */
+    public Path workTree() {
+        return repo.isBare() ? null : repo.getWorkTree().toPath();
+    }
+
+    /** Id của commit HEAD. */
+    public String head() throws IOException {
+        ObjectId id = repo.resolve("HEAD");
+        if (id == null) {
+            throw new IOException("Repo chưa có commit nào");
+        }
+        return id.name();
+    }
+
+    /**
+     * Mọi commit đi tới được từ HEAD, commit cha luôn đứng trước commit con.
+     * Commit thường được diff với commit cha; commit đầu tiên được diff với cây rỗng.
+     */
+    public List<CommitInfo> history() throws IOException {
+        List<CommitInfo> result = new ArrayList<>();
+        try (RevWalk walk = new RevWalk(repo);
+             DiffFormatter df = new DiffFormatter(DisabledOutputStream.INSTANCE)) {
+            df.setRepository(repo);
+            df.setDiffComparator(RawTextComparator.DEFAULT);
+            df.setDetectRenames(true);
+
+            walk.markStart(walk.parseCommit(repo.resolve(head())));
+            walk.sort(RevSort.TOPO);
+            walk.sort(RevSort.REVERSE, true);
+            for (RevCommit c : walk) {
+                List<String> parents = new ArrayList<>();
+                for (RevCommit p : c.getParents()) {
+                    parents.add(p.name());
+                }
+                List<FileChange> changes = c.getParentCount() > 1
+                        ? List.of()
+                        : diff(df, c.getParentCount() == 0 ? null : walk.parseCommit(c.getParent(0)), c);
+                result.add(new CommitInfo(c.name(),
+                        new Person(c.getAuthorIdent().getName(), c.getAuthorIdent().getEmailAddress()),
+                        c.getAuthorIdent().getWhenAsInstant(), parents, c.getFullMessage(), changes));
+            }
+        }
+        return result;
+    }
+
+    private List<FileChange> diff(DiffFormatter df, RevCommit parent, RevCommit commit) throws IOException {
+        List<FileChange> changes = new ArrayList<>();
+        for (DiffEntry e : df.scan(tree(parent), tree(commit))) {
+            FileHeader fh = df.toFileHeader(e);
+            boolean binary = fh.getPatchType() != FileHeader.PatchType.UNIFIED;
+            int added = 0;
+            int deleted = 0;
+            for (Edit edit : fh.toEditList()) {
+                added += edit.getLengthB();
+                deleted += edit.getLengthA();
+            }
+            changes.add(new FileChange(type(e.getChangeType()),
+                    e.getChangeType() == DiffEntry.ChangeType.ADD ? null : e.getOldPath(),
+                    e.getChangeType() == DiffEntry.ChangeType.DELETE ? null : e.getNewPath(),
+                    blob(e.getOldId()), blob(e.getNewId()), added, deleted, binary));
+        }
+        return changes;
+    }
+
+    private AbstractTreeIterator tree(RevCommit c) throws IOException {
+        if (c == null) {
+            return new EmptyTreeIterator();
+        }
+        CanonicalTreeParser p = new CanonicalTreeParser();
+        try (ObjectReader reader = repo.newObjectReader()) {
+            p.reset(reader, c.getTree().getId());
+        }
+        return p;
+    }
+
+    private static String blob(AbbreviatedObjectId id) {
+        return id == null || id.toObjectId().equals(ObjectId.zeroId()) ? null : id.name();
+    }
+
+    private static FileChange.Type type(DiffEntry.ChangeType t) {
+        return switch (t) {
+            case ADD -> FileChange.Type.ADD;
+            case MODIFY -> FileChange.Type.MODIFY;
+            case DELETE -> FileChange.Type.DELETE;
+            case RENAME -> FileChange.Type.RENAME;
+            case COPY -> FileChange.Type.COPY;
+        };
+    }
+
+    /** Nội dung UTF-8 của một blob; chuỗi rỗng nếu {@code blobId} là {@code null}. */
+    public String read(String blobId) {
+        if (blobId == null) {
+            return "";
+        }
+        try {
+            return new String(repo.open(ObjectId.fromString(blobId)).getBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public void close() {
+        repo.close();
+    }
+}
