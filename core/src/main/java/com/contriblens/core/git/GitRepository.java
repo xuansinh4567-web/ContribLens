@@ -132,6 +132,39 @@ public final class GitRepository implements AutoCloseable {
         };
     }
 
+    /**
+     * Số dòng thêm và xóa giữa hai blob khi bỏ qua mọi khoảng trắng, không tính dòng trống.
+     * Đổi thụt lề hay xuống dòng vì thế không được tính.
+     */
+    public int normalizedLinesChanged(String oldBlob, String newBlob) {
+        org.eclipse.jgit.diff.RawText a = rawText(oldBlob);
+        org.eclipse.jgit.diff.RawText b = rawText(newBlob);
+        org.eclipse.jgit.diff.EditList edits = org.eclipse.jgit.diff.DiffAlgorithm
+                .getAlgorithm(org.eclipse.jgit.diff.DiffAlgorithm.SupportedAlgorithm.HISTOGRAM)
+                .diff(RawTextComparator.WS_IGNORE_ALL, a, b);
+        int count = 0;
+        for (Edit e : edits) {
+            for (int i = e.getBeginA(); i < e.getEndA(); i++) {
+                count += a.getString(i).isBlank() ? 0 : 1;
+            }
+            for (int i = e.getBeginB(); i < e.getEndB(); i++) {
+                count += b.getString(i).isBlank() ? 0 : 1;
+            }
+        }
+        return count;
+    }
+
+    private org.eclipse.jgit.diff.RawText rawText(String blob) {
+        if (blob == null) {
+            return org.eclipse.jgit.diff.RawText.EMPTY_TEXT;
+        }
+        try {
+            return new org.eclipse.jgit.diff.RawText(repo.open(ObjectId.fromString(blob)).getBytes());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** Một file ở HEAD. */
     public record TrackedFile(String path, String blob, boolean binary) {
     }

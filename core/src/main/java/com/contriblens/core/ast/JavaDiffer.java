@@ -51,6 +51,14 @@ public final class JavaDiffer {
     }
 
     public JavaFileDiff diff(String before, String after) {
+        return diff(before, after, false);
+    }
+
+    /**
+     * @param testFile file nằm trong mã test: hàm test không có assert được đánh dấu
+     *                 {@link UnitKind#TEST_WITHOUT_ASSERT}
+     */
+    public JavaFileDiff diff(String before, String after, boolean testFile) {
         Tree src;
         Tree dst;
         try {
@@ -88,7 +96,7 @@ public final class JavaDiffer {
 
         List<ChangeUnit> units = new ArrayList<>();
         for (Touch t : touched.values()) {
-            units.add(new ChangeUnit(kindOf(t.anchor()), t.anchor().getType().name, owner(t.anchor())));
+            units.add(new ChangeUnit(classify(t.anchor(), testFile), t.anchor().getType().name, owner(t.anchor())));
         }
         return new JavaFileDiff(units, moves, false);
     }
@@ -150,6 +158,39 @@ public final class JavaDiffer {
         if (seen.add(key)) {
             touched.put(key, new Touch(key, keyInDst));
         }
+    }
+
+    /** Loại của đơn vị, có xét hàm chứa nó: boilerplate và hàm test không assert được hạ loại. */
+    static UnitKind classify(Tree anchor, boolean testFile) {
+        UnitKind kind = kindOf(anchor);
+        if (kind != UnitKind.LOGIC && kind != UnitKind.STRUCTURE) {
+            return kind;
+        }
+        Tree method = enclosingMethod(anchor);
+        if (method == null) {
+            return kind;
+        }
+        if (Boilerplate.isBoilerplate(method)) {
+            return UnitKind.BOILERPLATE;
+        }
+        if (testFile && Boilerplate.isTestMethod(method) && !Boilerplate.hasAssertion(method)) {
+            return UnitKind.TEST_WITHOUT_ASSERT;
+        }
+        return kind;
+    }
+
+    static Tree enclosingMethod(Tree t) {
+        for (Tree p = t; p != null; p = p.getParent()) {
+            String type = p.getType().name;
+            if (type.equals("MethodDeclaration")) {
+                return p;
+            }
+            if (type.equals("LambdaExpression") || type.equals("AnonymousClassDeclaration")
+                    || type.equals("TypeDeclaration") || type.equals("EnumDeclaration") || type.equals("RecordDeclaration")) {
+                return null;
+            }
+        }
+        return null;
     }
 
     static UnitKind kindOf(Tree anchor) {

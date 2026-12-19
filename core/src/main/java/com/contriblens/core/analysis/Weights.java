@@ -1,0 +1,40 @@
+package com.contriblens.core.analysis;
+
+import com.contriblens.core.ast.UnitKind;
+
+/**
+ * Trọng số của thuật toán. Được ghi kèm báo cáo để mọi con số đều tra lại được.
+ *
+ * @param logic câu lệnh trong thân hàm
+ * @param structure khai báo class, method, field
+ * @param boilerplate getter, setter, equals, hashCode, toString, constructor chỉ gán field
+ * @param testWithoutAssert code trong hàm test không có assert
+ * @param duplicate hàm chép lại thân của hàm đã có
+ * @param javadoc mỗi khối Javadoc thêm hoặc sửa (tính vào chiều Tài liệu)
+ * @param otherCodeLine mỗi dòng code ngôn ngữ khác Java thêm hoặc xóa, không tính dòng chỉ đổi khoảng trắng
+ * @param configLine mỗi dòng file cấu hình hoặc build
+ * @param docLine mỗi dòng tài liệu (README, *.md)
+ * @param refactoring mỗi refactoring (đổi tên, di chuyển) RefactoringMiner tìm thấy
+ * @param refactoringCapPerCommit tối đa điểm refactoring cho một commit
+ */
+public record Weights(double logic, double structure, double boilerplate, double testWithoutAssert,
+                      double duplicate, double javadoc, double otherCodeLine, double configLine,
+                      double docLine, double refactoring, double refactoringCapPerCommit) {
+
+    public static Weights defaults() {
+        return new Weights(1.0, 0.5, 0.1, 0.1, 0.1, 1.0, 0.5, 0.2, 0.2, 1.0, 10.0);
+    }
+
+    /** Trọng số của một đơn vị code; Javadoc được tính riêng vào chiều Tài liệu. */
+    public double of(UnitKind kind) {
+        return switch (kind) {
+            case LOGIC -> logic;
+            case STRUCTURE -> structure;
+            case BOILERPLATE -> boilerplate;
+            case TEST_WITHOUT_ASSERT -> testWithoutAssert;
+            case DUPLICATE -> duplicate;
+            case JAVADOC -> javadoc;
+            case MOVED, REFACTORING, IMPORT -> 0;
+        };
+    }
+}

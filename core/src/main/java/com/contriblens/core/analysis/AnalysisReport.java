@@ -9,7 +9,7 @@ import java.util.function.ToDoubleFunction;
  * Toàn bộ kết quả một lần phân tích. Cùng repo, cùng HEAD, cùng {@link #algorithmVersion()} và tùy chọn
  * thì luôn cho cùng kết quả (trừ {@link #analyzedAt()}).
  */
-public record AnalysisReport(String algorithmVersion, String repository, String head, Instant analyzedAt,
+public record AnalysisReport(String algorithmVersion, Weights weights, String repository, String head, Instant analyzedAt,
                              Instant since, Instant until, boolean blameAvailable,
                              List<MemberReport> members, List<CommitReport> commits, List<String> notes) {
 
