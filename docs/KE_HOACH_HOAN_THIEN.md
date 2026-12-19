@@ -155,6 +155,8 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 
 **Đề xuất mặc định:** tree-sitter, nâng lên Java 25 LTS. Nếu spike thất bại thì dùng cách 3 làm phương án dự phòng (vẫn tốt hơn hiện nay vì chống được đổi định dạng).
 
+**Kết quả spike (20/12/2026):** dùng tree-sitter-ng (JNI, có sẵn thư viện native cho Windows, Linux, macOS), chạy trên Java 21, **không cần nâng Java 25**. Chi tiết ở [spike-js.md](spike-js.md).
+
 **Sau khi chọn:**
 
 - Dùng GumTree với cây cú pháp từ tree-sitter (GumTree có bộ chuyển đổi cho tree-sitter; nếu không dùng được thì tự chuyển cây sang `Tree` của GumTree).
@@ -242,7 +244,6 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 ### Commit dự kiến (giai đoạn A)
 
 - `feat(cli): choose the analyzed branch and show progress`
-- `build: move to Java 25` (nếu chọn tree-sitter)
 - `feat(core): JavaScript, TypeScript and JSX syntax diff`
 - `feat(core): weigh styling-only changes separately`
 - `feat(core): classify seed data and translation files as data`
@@ -868,7 +869,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 | # | Câu hỏi | Đề xuất | Ảnh hưởng tới |
 |---|---|---|---|
 | 1 | Xóa code có được điểm không, bao nhiêu? | 0,25 cho xóa thuần; 0 cho xóa code người khác vừa thêm dưới 7 ngày | A7 |
-| 2 | Có nâng dự án lên Java 25 để dùng tree-sitter không? | Có, nếu spike A2 thành công | A2 |
+| 2 | Có nâng dự án lên Java 25 để dùng tree-sitter không? | Không cần: tree-sitter-ng chạy trên Java 21 (đã chốt sau spike A2) | A2 |
 | 3 | Preset quy trình mặc định cho đồ án sinh viên | `do-an-sinh-vien` (dựa trên GitHub Flow + Conventional Commits) | C |
 | 4 | Model AI và ngân sách | `claude-opus-5-5` cho dịch quy tắc (chạy ít lần); phần đánh giá hàng loạt có dùng model rẻ hơn không là quyết định của bạn | E |
 | 5 | Tài khoản Claude API để chạy E6, E7 | Cần có trước giai đoạn E | E, H |

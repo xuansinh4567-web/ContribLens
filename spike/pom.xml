@@ -35,5 +35,32 @@
             <groupId>commons-io</groupId>
             <artifactId>commons-io</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.github.gumtreediff</groupId>
+            <artifactId>gen.treesitter-ng</artifactId>
+            <version>${gumtree.version}</version>
+            <exclusions>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-c</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-cmake</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-cpp</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-c-sharp</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-go</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-haskell</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-java</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-kotlin</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-ocaml</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-php</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-python</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-r</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-ruby</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-rust</artifactId></exclusion>
+                <exclusion><groupId>io.github.bonede</groupId><artifactId>tree-sitter-swift</artifactId></exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>io.github.bonede</groupId>
+            <artifactId>tree-sitter-css</artifactId>
+            <version>0.25.0</version>
+        </dependency>
     </dependencies>
 </project>
