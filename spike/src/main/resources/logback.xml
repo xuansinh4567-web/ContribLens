@@ -1,0 +1,12 @@
+<configuration>
+    <appender name="STDERR" class="ch.qos.logback.core.ConsoleAppender">
+        <target>System.err</target>
+        <encoder>
+            <pattern>%-5level %logger{20} - %msg%n</pattern>
+        </encoder>
+    </appender>
+    <!-- RefactoringMiner ghi log rất nhiều ở mức INFO -->
+    <root level="WARN">
+        <appender-ref ref="STDERR"/>
+    </root>
+</configuration>
