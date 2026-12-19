@@ -9,11 +9,13 @@ Thay vì đếm commit hay đếm dòng, ContribLens so cây cú pháp (AST) c�
 ## Tài liệu
 
 - [Kế hoạch triển khai](docs/KE_HOACH_TRIEN_KHAI.md): vấn đề, các công trình đã có, cách đo, thí nghiệm, kiến trúc, lộ trình.
+- [Kết quả thử kỹ thuật tuần 1](docs/spike.md): GumTree và RefactoringMiner trên lịch sử thật, tốc độ, các chiêu thổi phồng.
 
 ## Cấu trúc
 
 ```
 core/   Lõi phân tích, Java thuần (không Spring)
+spike/  Mã thử kỹ thuật tuần 1 (dùng một lần)
 docs/   Kế hoạch và kết quả thử nghiệm
 ```
 

@@ -441,7 +441,7 @@ Benchmark được đặt **trước** web app là có chủ đích. Nó là đi
 | Rủi ro | Mức | Cách xử lý |
 |---|---|---|
 | Không xin được đủ dữ liệu nhóm thật | Cao | E1 không cần dữ liệu từ con người nên luôn làm được; E2 làm ở quy mô nhỏ và nói rõ giới hạn |
-| GumTree hoặc RefactoringMiner khó tích hợp hay chạy chậm | Trung bình | Spike ở tuần 1 để biết sớm; nếu RefactoringMiner quá nặng thì dùng phần nhận diện di chuyển/đổi tên của GumTree |
+| GumTree hoặc RefactoringMiner khó tích hợp hay chạy chậm | Thấp (đã thử ở tuần 1, xem [spike.md](spike.md)) | Cả hai chạy ổn và nhanh (khoảng 5 giây cho 100 commit trên petclinic). Còn lại: RefactoringMiner kéo theo 168 MB dependency → thử loại bớt, hoặc cho chạy trong module/tiến trình riêng |
 | Đồ án không chỉ có Java (JSP, HTML, JS, C#) | Trung bình | MVP: phân tích AST cho Java; file khác tính theo dòng đã chuẩn hóa và gắn nhãn "phân tích thô"; JS/TS qua tree-sitter là phần mở rộng |
 | Cả nhóm dùng chung một tài khoản, hoặc một người push hộ cả nhóm | Trung bình | Git không giải quyết được việc này; bật cờ "danh tính đáng ngờ" và để sinh viên giải trình |
 | Sinh viên biết cách tính rồi tìm cách lách | Trung bình | Chính benchmark E1 cho biết chiêu nào còn hiệu quả; ghi rõ giới hạn; giảng viên luôn xem bằng chứng |
