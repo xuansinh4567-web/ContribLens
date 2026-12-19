@@ -8,7 +8,6 @@ import org.eclipse.jgit.lib.AbbreviatedObjectId;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectReader;
 import org.eclipse.jgit.lib.Repository;
-import org.eclipse.jgit.patch.FileHeader;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevSort;
 import org.eclipse.jgit.revwalk.RevWalk;
@@ -91,13 +90,19 @@ public final class GitRepository implements AutoCloseable {
     private List<FileChange> diff(DiffFormatter df, RevCommit parent, RevCommit commit) throws IOException {
         List<FileChange> changes = new ArrayList<>();
         for (DiffEntry e : df.scan(tree(parent), tree(commit))) {
-            FileHeader fh = df.toFileHeader(e);
-            boolean binary = fh.getPatchType() != FileHeader.PatchType.UNIFIED;
+            byte[] before = bytes(blob(e.getOldId()));
+            byte[] after = bytes(blob(e.getNewId()));
+            boolean binary = isBinary(before) || isBinary(after);
             int added = 0;
             int deleted = 0;
-            for (Edit edit : fh.toEditList()) {
-                added += edit.getLengthB();
-                deleted += edit.getLengthA();
+            if (!binary) {
+                for (Edit edit : org.eclipse.jgit.diff.DiffAlgorithm
+                        .getAlgorithm(org.eclipse.jgit.diff.DiffAlgorithm.SupportedAlgorithm.HISTOGRAM)
+                        .diff(RawTextComparator.DEFAULT, new org.eclipse.jgit.diff.RawText(before),
+                                new org.eclipse.jgit.diff.RawText(after))) {
+                    added += edit.getLengthB();
+                    deleted += edit.getLengthA();
+                }
             }
             changes.add(new FileChange(type(e.getChangeType()),
                     e.getChangeType() == DiffEntry.ChangeType.ADD ? null : e.getOldPath(),
@@ -105,6 +110,24 @@ public final class GitRepository implements AutoCloseable {
                     blob(e.getOldId()), blob(e.getNewId()), added, deleted, binary));
         }
         return changes;
+    }
+
+    /**
+     * Nhị phân nếu có byte 0 trong 8000 byte đầu, như git. Không dùng cách nhận diện của JGit vì nó coi
+     * file văn bản có ký tự \r đứng lẻ (lẫn kiểu xuống dòng Windows) là nhị phân.
+     */
+    static boolean isBinary(byte[] content) {
+        int end = Math.min(content.length, 8000);
+        for (int i = 0; i < end; i++) {
+            if (content[i] == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private byte[] bytes(String blobId) throws IOException {
+        return blobId == null ? new byte[0] : repo.open(ObjectId.fromString(blobId)).getBytes();
     }
 
     private AbstractTreeIterator tree(RevCommit c) throws IOException {
@@ -181,10 +204,12 @@ public final class GitRepository implements AutoCloseable {
                     continue; // submodule
                 }
                 ObjectId id = tw.getObjectId(0);
-                boolean binary;
+                byte[] head = new byte[8000];
+                int n;
                 try (java.io.InputStream in = repo.open(id).openStream()) {
-                    binary = org.eclipse.jgit.diff.RawText.isBinary(in);
+                    n = in.readNBytes(head, 0, head.length);
                 }
+                boolean binary = isBinary(java.util.Arrays.copyOf(head, n));
                 files.add(new TrackedFile(tw.getPathString(), id.name(), binary));
             }
         }

@@ -79,6 +79,23 @@ class GitRepositoryTest {
     }
 
     @Test
+    void textWithALoneCarriageReturnIsNotBinary() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write("A.java", "class A {\r\n  int x;\r\n}\r".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .commit("An", "an@x.vn", "add");
+            t.write("A.java", "class A {\r\n  int x;\r\n  int y;\r\n}\r".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .commit("An", "an@x.vn", "field");
+
+            try (GitRepository repo = GitRepository.open(dir)) {
+                FileChange f = repo.history().get(1).changes().get(0);
+                assertFalse(f.binary(), "\\r lẻ không làm file thành nhị phân");
+                assertEquals(1, f.linesAdded());
+                assertFalse(repo.filesAtHead().get(0).binary());
+            }
+        }
+    }
+
+    @Test
     void mergeCommitsAreListedButNotDiffed() throws Exception {
         try (TestRepo t = TestRepo.init(dir)) {
             t.write("a.txt", "a\n").commit("An", "an@x.vn", "base");
