@@ -215,7 +215,7 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 
 **Xong khi:** 30 cặp xóa/thêm của SWP391 được nhận là di chuyển (kiểm tra tay 10 cặp); file modal được 2.336 điểm giảm xuống ngang kích thước thật của file.
 
-**Kết quả:** đo lại chỉ thấy 8 cặp giống trên 70% mà git không nhận ra, cả 8 đều là di chuyển thật (đã xem tay); con số 30 ở lần đánh giá đầu dùng tiêu chí khác, chưa đối chiếu lại. Trong cùng commit, git và phát hiện hàm di chuyển đã bắt phần lớn. File modal nhiều điểm nhất giảm từ 1.075 xuống 699 (2 cửa sổ 14 ngày, mỗi cửa sổ tối đa bằng kích thước file). Chưa xử lý: tách component ra file mới trong cùng commit khi file gốc vẫn còn (commit `8c51859`), vì hàm bị sửa khi tách nên không khớp băm.
+**Kết quả:** đo lại chỉ thấy 7 cặp giống trên 70% mà git không nhận ra, đều là chuyển trang từ `pages/` sang `features/` (một cặp DTO nhận sai vì giống nhau ở import, annotation và dấu ngoặc đã được loại bằng cách không tính các dòng đó); con số 30 ở lần đánh giá đầu dùng tiêu chí khác, chưa đối chiếu lại. Trong cùng commit, git và phát hiện hàm di chuyển đã bắt phần lớn. File modal nhiều điểm nhất giảm từ 1.075 xuống 699 (2 cửa sổ 14 ngày, mỗi cửa sổ tối đa bằng kích thước file). Chưa xử lý: tách component ra file mới trong cùng commit khi file gốc vẫn còn (commit `8c51859`), vì hàm bị sửa khi tách nên không khớp băm.
 
 ### A7. Điểm cho việc xóa code
 

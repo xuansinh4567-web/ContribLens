@@ -212,6 +212,30 @@ class AntiGamingTest {
         assertEquals(4.0 / 5, FileMoves.similarity(a, b), 1e-9);
         assertEquals(0, FileMoves.similarity(FileMoves.normalizedLines("x;\n"), FileMoves.normalizedLines("x;\n")), 1e-9,
                 "file quá ngắn");
+
+        String user = """
+                package shop.dto;
+
+                import lombok.AllArgsConstructor;
+                import lombok.Builder;
+                import lombok.Data;
+                import lombok.NoArgsConstructor;
+
+                @Data
+                @Builder
+                @NoArgsConstructor
+                @AllArgsConstructor
+                public class UserResponse {
+                    private Long id;
+                    private String username;
+                    private String role;
+                }
+                """;
+        String register = user.replace("UserResponse", "RegisterResponse")
+                .replace("    private Long id;\n    private String username;\n    private String role;\n",
+                        "    private String message;\n    private String email;\n");
+        assertTrue(FileMoves.similarity(FileMoves.normalizedLines(user), FileMoves.normalizedLines(register))
+                < FileMoves.MIN_SIMILARITY, "hai DTO khác nhau chỉ giống ở import, annotation, dấu ngoặc");
     }
 
     @Test

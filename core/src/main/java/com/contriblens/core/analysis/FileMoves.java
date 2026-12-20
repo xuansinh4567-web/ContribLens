@@ -159,11 +159,15 @@ final class FileMoves {
         return (double) common / Math.max(sizeA, sizeB);
     }
 
+    /**
+     * Dòng đã bỏ khoảng trắng, không tính import, package và dòng quá ngắn (dấu ngoặc): những dòng này giống nhau ở
+     * mọi file cùng loại, nên hai class nhỏ khác hẳn nhau vẫn có thể giống nhau trên 70% nếu đếm chúng.
+     */
     static Map<String, Integer> normalizedLines(String text) {
         Map<String, Integer> counts = new HashMap<>();
         for (String line : text.split("\n")) {
             String l = line.replaceAll("\\s+", "");
-            if (!l.isEmpty()) {
+            if (l.length() >= 4 && !l.startsWith("import") && !l.startsWith("package")) {
                 counts.merge(l, 1, Integer::sum);
             }
         }
