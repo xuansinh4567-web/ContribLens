@@ -36,14 +36,15 @@ Báo cáo đặt các cách đếm thông thường cạnh cách đo của Contr
 |---|---|
 | Commit, Dòng | Số commit, số dòng thêm/xóa trên mọi file (như GitHub Insights) |
 | Blame | Số dòng ở bản cuối theo `git blame` (như RepoSense) |
-| **Khối lượng** | Câu lệnh và khai báo Java bị thêm, xóa, sửa, theo trọng số. Code ngôn ngữ khác tính theo dòng đã bỏ khoảng trắng (phân tích thô) |
+| **Khối lượng** | Câu lệnh và khai báo bị thêm, xóa, sửa trên cây cú pháp, theo trọng số. Java, JavaScript, TypeScript, JSX có cây cú pháp; ngôn ngữ khác tính theo dòng đã bỏ khoảng trắng (phân tích thô) |
+| **Giao diện** | Thẻ JSX (0,5), thuộc tính trình bày như `className`, `style` (0,1), khai báo CSS (0,1), dòng SCSS/Less (0,1). Tách khỏi Khối lượng để commit đổi theme không làm phình điểm code |
 | **Sống sót** | Dòng code có nghĩa còn ở bản cuối, theo `git blame -w -M -C` trên các file đã lọc |
 | **Kiểm thử** | Như Khối lượng, cho code test |
 | **Tài liệu** | Javadoc và file tài liệu |
 
 Những gì không được tính hoặc tính rất ít:
 
-- Định dạng lại code, comment, import: 0.
+- Định dạng lại code (kể cả chạy Prettier), comment, import: 0.
 - File lock, thư viện chép vào, kết quả build, file sinh tự động, file nén, file nhị phân: bị loại, kèm lý do.
 - Đổi tên (theo RefactoringMiner): các chỗ sửa vì đổi tên tính 0, mỗi refactoring được 1 điểm, tối đa 10 mỗi commit.
 - Method chỉ chuyển sang chỗ khác: 0. Method chép lại thân của method đã có (từ 3 câu lệnh, kể cả khi đổi tên biến): hệ số 0,1.
@@ -53,9 +54,9 @@ Những gì không được tính hoặc tính rất ít:
 
 Commit có `Co-authored-by` được chia đều cho các tác giả.
 
-Cột **Có AI** là phần điểm của mỗi người đến từ commit có dấu vết trợ lý AI: AI (Claude, GitHub Copilot, Cursor, Codex, Gemini…) đứng tên tác giả hay `Co-authored-by`, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. Báo cáo cũng liệt kê file cấu hình AI trong repo (`CLAUDE.md`, `AGENTS.md`, `.agents/`, `.cursor/`…) và ai thêm. Dấu vết chỉ có khi công cụ AI tự ghi và người commit không xóa: 0% không chứng minh là không dùng AI. Thành viên có phần trăm số dòng lớn hơn 3 lần phần trăm khối lượng bị gắn cờ "Nghi thổi phồng" để giảng viên xem lại, không phải để trừ điểm tự động.
+Cột **Có AI** là phần điểm của mỗi người đến từ commit có dấu vết trợ lý AI: AI (Claude, GitHub Copilot, Cursor, Codex, Gemini…) đứng tên tác giả hay `Co-authored-by`, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. Báo cáo cũng liệt kê file cấu hình AI trong repo (`CLAUDE.md`, `AGENTS.md`, `.agents/`, `.cursor/`…) và ai thêm. Dấu vết chỉ có khi công cụ AI tự ghi và người commit không xóa: 0% không chứng minh là không dùng AI. Thành viên có phần trăm số dòng lớn hơn 3 lần phần trăm khối lượng cộng giao diện bị gắn cờ "Nghi thổi phồng" để giảng viên xem lại, không phải để trừ điểm tự động.
 
-**Giới hạn đã biết:** chỉ Java được phân tích theo AST, code khác (JSX, CSS, SQL…) tính theo dòng nên với project nhiều frontend, Khối lượng gần với đếm dòng; không nhận ra code do AI viết khi không có dấu vết trong commit; công việc ngoài git (thiết kế, họp, quản lý) không đo được; ai chuyển dấu `{` xuống dòng trên code của người khác vẫn được blame gán các dòng đó ở cột Sống sót.
+**Giới hạn đã biết:** SQL, HTML, Vue và các ngôn ngữ khác vẫn tính theo dòng; không nhận ra code do AI viết khi không có dấu vết trong commit; công việc ngoài git (thiết kế, họp, quản lý) không đo được; ai chuyển dấu `{` xuống dòng trên code của người khác vẫn được blame gán các dòng đó ở cột Sống sót.
 
 ## Tài liệu
 

@@ -100,9 +100,9 @@ final class HtmlReport {
     private static void renderTable(StringBuilder h, AnalysisReport r, List<MemberSummary> summary) {
         h.append("<h2>Tổng quan</h2>\n<table>\n<thead>\n<tr><th></th>")
                 .append("<th class=\"group\" colspan=\"3\">Cách đếm thông thường</th>")
-                .append("<th class=\"group ours\" colspan=\"4\">ContribLens</th><th></th><th></th></tr>\n")
+                .append("<th class=\"group ours\" colspan=\"5\">ContribLens</th><th></th><th></th></tr>\n")
                 .append("<tr><th>Thành viên</th><th class=\"num\">Commit</th><th class=\"num\">Dòng</th><th class=\"num\">Blame</th>")
-                .append("<th class=\"num ours\">Khối lượng</th><th class=\"num ours\">Sống sót</th>")
+                .append("<th class=\"num ours\">Khối lượng</th><th class=\"num ours\">Giao diện</th><th class=\"num ours\">Sống sót</th>")
                 .append("<th class=\"num ours\">Kiểm thử</th><th class=\"num ours\">Tài liệu</th><th class=\"num\">Có AI</th><th>Cảnh báo</th></tr>\n</thead>\n<tbody>\n");
         for (MemberSummary s : summary) {
             if (s.bot()) {
@@ -110,7 +110,7 @@ final class HtmlReport {
             }
             h.append("<tr><td><a href=\"#m-").append(anchor(s.id())).append("\">").append(esc(s.name())).append("</a></td>")
                     .append(pct(s.commitsPct(), false)).append(pct(s.linesPct(), false)).append(pct(s.blamePct(), false))
-                    .append(pct(s.volumePct(), true)).append(pct(s.survivalPct(), true))
+                    .append(pct(s.volumePct(), true)).append(pct(s.uiPct(), true)).append(pct(s.survivalPct(), true))
                     .append(pct(s.testsPct(), true)).append(pct(s.docsPct(), true)).append(pct(s.aiAssistedPct(), false)).append("<td>");
             for (String f : s.flags()) {
                 h.append("<span class=\"warn\">").append(esc(f)).append("</span> ");
@@ -125,7 +125,8 @@ final class HtmlReport {
                 <dl class="small">
                 <dt>Commit, Dòng</dt><dd>Số commit và số dòng thêm/xóa trên mọi file, không lọc gì (như GitHub Insights).</dd>
                 <dt>Blame</dt><dd>Số dòng ở bản cuối mà git blame gán cho người đó, trên mọi file (như RepoSense).</dd>
-                <dt>Khối lượng</dt><dd>Code chính, đếm theo câu lệnh và khai báo trên cây cú pháp (AST), có trọng số. Không tính đổi định dạng, comment, import, file sinh tự động hay thư viện chép vào; đổi tên, di chuyển, chép lại code và revert bị trừ.</dd>
+                <dt>Khối lượng</dt><dd>Code chính, đếm theo câu lệnh và khai báo trên cây cú pháp (AST), có trọng số. Không tính đổi định dạng, comment, import, file sinh tự động hay thư viện chép vào; đổi tên, di chuyển, chép lại code và revert bị trừ. Thẻ giao diện và cách trình bày được tính riêng ở cột Giao diện.</dd>
+                <dt>Giao diện</dt><dd>Thẻ JSX, thuộc tính trình bày (className, style, sx…) và khai báo CSS, có trọng số thấp hơn logic. Tách riêng để một commit đổi theme không làm phình Khối lượng, nhưng công làm giao diện vẫn được ghi nhận.</dd>
                 <dt>Sống sót</dt><dd>Số dòng code có nghĩa còn ở bản cuối, theo git blame bỏ qua khoảng trắng và theo dấu code di chuyển giữa các file.</dd>
                 <dt>Kiểm thử</dt><dd>Như Khối lượng nhưng cho code test; test không có lời gọi assert gần như không được tính.</dd>
                 <dt>Tài liệu</dt><dd>Javadoc và file tài liệu (README, *.md).</dd>
@@ -172,6 +173,7 @@ final class HtmlReport {
             h.append("<details id=\"m-").append(anchor(s.id())).append("\">\n<summary><h3>").append(esc(s.name()))
                     .append(m.member().ai() ? " (trợ lý AI)" : s.bot() ? " (bot)" : "").append("</h3> <span class=\"small\">· ")
                     .append(commits.size()).append(" commit · khối lượng ").append(num(c.volume()))
+                    .append(" · giao diện ").append(num(c.ui()))
                     .append(" · kiểm thử ").append(num(c.tests())).append(" · tài liệu ").append(num(c.docs()))
                     .append(" · ").append(m.survivingLines()).append(" dòng còn sống</span></summary>\n");
             if (commits.isEmpty()) {
@@ -179,7 +181,7 @@ final class HtmlReport {
                 continue;
             }
             h.append("<table>\n<thead><tr><th>Ngày</th><th>Commit</th><th class=\"num\">Dòng</th>")
-                    .append("<th class=\"num\">Khối lượng</th><th class=\"num\">Kiểm thử</th><th class=\"num\">Tài liệu</th></tr></thead>\n<tbody>\n");
+                    .append("<th class=\"num\">Khối lượng</th><th class=\"num\">Giao diện</th><th class=\"num\">Kiểm thử</th><th class=\"num\">Tài liệu</th></tr></thead>\n<tbody>\n");
             for (CommitReport commit : commits) {
                 Contribution cc = commit.contribution();
                 h.append("<tr><td class=\"small\">").append(DAY.format(commit.authoredAt())).append("</td><td><code>")
@@ -205,6 +207,7 @@ final class HtmlReport {
                 }
                 h.append("</td><td class=\"num\">").append(commit.linesChanged()).append("</td>")
                         .append("<td class=\"num\">").append(num(cc.volume())).append("</td>")
+                        .append("<td class=\"num\">").append(num(cc.ui())).append("</td>")
                         .append("<td class=\"num\">").append(num(cc.tests())).append("</td>")
                         .append("<td class=\"num\">").append(num(cc.docs())).append("</td></tr>\n");
             }
@@ -277,8 +280,8 @@ final class HtmlReport {
         row(h, "Hàm chép lại thân hàm đã có (từ 3 câu lệnh)", w.duplicate());
         row(h, "Code chỉ di chuyển, import, chỗ sửa chỉ do đổi tên", 0);
         row(h, "Mỗi refactoring đổi tên hoặc di chuyển (tối đa " + num(w.refactoringCapPerCommit()) + " mỗi commit)", w.refactoring());
-        row(h, "Phần tử JSX (thẻ giao diện)", w.markup());
-        row(h, "Thuộc tính trình bày JSX (className, style, sx…) hoặc khai báo CSS", w.style());
+        row(h, "Phần tử JSX (thẻ giao diện, chiều Giao diện)", w.markup());
+        row(h, "Thuộc tính trình bày JSX (className, style, sx…), khai báo CSS hoặc dòng SCSS/Less (chiều Giao diện)", w.style());
         row(h, "Giá trị hằng trong object, mảng ngoài hàm (cấu hình, bản dịch, dữ liệu mẫu)", w.data());
         row(h, "Mỗi khối Javadoc/JSDoc (chiều Tài liệu)", w.javadoc());
         row(h, "Mỗi dòng code chưa có cây cú pháp (phân tích thô)", w.otherCodeLine());

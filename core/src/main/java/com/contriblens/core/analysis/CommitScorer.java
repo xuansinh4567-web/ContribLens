@@ -164,7 +164,7 @@ final class CommitScorer {
 
         if (found.creditable() > 0) {
             double credit = Math.min(weights.refactoringCapPerCommit(), weights.refactoring() * found.creditable());
-            total = total.plus(new Contribution(credit, 0, 0));
+            total = total.plus(new Contribution(credit, 0, 0, 0));
             reasons.add(found.creditable() + " refactoring đổi tên/di chuyển được tính " + fmt(credit)
                     + " điểm; các chỗ sửa chỉ do đổi tên không tính thêm");
         }
@@ -191,15 +191,22 @@ final class CommitScorer {
             return scoreByLines(j.change(), j.fc(), true);
         }
         Map<UnitKind, Integer> counts = d.counts();
+        boolean test = j.test();
         double code = 0;
+        double ui = 0;
         for (var e : counts.entrySet()) {
-            if (e.getKey() != UnitKind.JAVADOC) {
-                code += weights.of(e.getKey()) * e.getValue();
+            if (e.getKey() == UnitKind.JAVADOC) {
+                continue;
+            }
+            double points = weights.of(e.getKey()) * e.getValue();
+            if (e.getKey().ui() && !test) {
+                ui += points;
+            } else {
+                code += points;
             }
         }
         double docs = weights.javadoc() * counts.getOrDefault(UnitKind.JAVADOC, 0);
-        boolean test = j.test();
-        Contribution c = test ? new Contribution(0, code, docs) : new Contribution(code, 0, docs);
+        Contribution c = test ? new Contribution(0, code, docs, 0) : new Contribution(code, 0, docs, ui);
         FileChange f = j.change();
         return new FileReport(f.path(), oldPath(f), j.fc().kind(), null, f.linesAdded(), f.linesDeleted(),
                 counts, 0, false, false, c);
@@ -210,15 +217,26 @@ final class CommitScorer {
             return FileReport.ignored(f.path(), oldPath(f), fc.kind(), fc.reason(), f.linesAdded(), f.linesDeleted());
         }
         int lines = repo.normalizedLinesChanged(f.oldBlob(), f.newBlob());
-        Contribution c = switch (fc.kind()) {
-            case JAVA, OTHER_CODE -> new Contribution(weights.otherCodeLine() * lines, 0, 0);
-            case JAVA_TEST, OTHER_TEST -> new Contribution(0, weights.otherCodeLine() * lines, 0);
-            case CONFIG -> new Contribution(weights.configLine() * lines, 0, 0);
-            case DOC -> new Contribution(0, 0, weights.docLine() * lines);
+        Contribution c = fc.kind() == FileKind.OTHER_CODE && stylesheet(f.path())
+                ? new Contribution(0, 0, 0, weights.style() * lines)
+                : switch (fc.kind()) {
+            case JAVA, OTHER_CODE -> new Contribution(weights.otherCodeLine() * lines, 0, 0, 0);
+            case JAVA_TEST, OTHER_TEST -> new Contribution(0, weights.otherCodeLine() * lines, 0, 0);
+            case CONFIG -> new Contribution(weights.configLine() * lines, 0, 0, 0);
+            case DOC -> new Contribution(0, 0, weights.docLine() * lines, 0);
             case IGNORED -> Contribution.ZERO;
         };
         return new FileReport(f.path(), oldPath(f), fc.kind(), null, f.linesAdded(), f.linesDeleted(),
                 Map.of(), lines, true, parseFailed, c);
+    }
+
+    /**
+     * File định kiểu (CSS, SCSS, Sass, Less). Khi không có cây cú pháp (SCSS, hoặc CSS lỗi cú pháp),
+     * mỗi dòng được tính như một khai báo CSS, vào chiều Giao diện.
+     */
+    static boolean stylesheet(String path) {
+        String name = path.toLowerCase(java.util.Locale.ROOT);
+        return name.endsWith(".css") || name.endsWith(".scss") || name.endsWith(".sass") || name.endsWith(".less");
     }
 
     private static String oldPath(FileChange f) {

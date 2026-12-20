@@ -36,4 +36,9 @@ public enum UnitKind {
     public String label() {
         return label;
     }
+
+    /** Đơn vị giao diện: tính vào chiều Giao diện thay vì Khối lượng, trừ khi nằm trong file test. */
+    public boolean ui() {
+        return this == MARKUP || this == STYLE;
+    }
 }

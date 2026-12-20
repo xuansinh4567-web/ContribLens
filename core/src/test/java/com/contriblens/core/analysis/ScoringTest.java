@@ -99,8 +99,30 @@ class ScoringTest {
             FileReport jsx = r.commits().get(0).files().get(0);
             assertFalse(jsx.rough());
             assertEquals(Map.of(UnitKind.STRUCTURE, 1, UnitKind.LOGIC, 3, UnitKind.MARKUP, 1, UnitKind.STYLE, 1), jsx.units());
-            assertEquals(0.5 + 3 + 0.5 + 0.1, r.member("an@x.vn").orElseThrow().contribution().volume(), 1e-9);
+            Contribution an = r.member("an@x.vn").orElseThrow().contribution();
+            assertEquals(0.5 + 3, an.volume(), 1e-9, "khai báo hàm + 3 câu lệnh");
+            assertEquals(0.5 + 0.1, an.ui(), 1e-9, "thẻ div + className");
             assertEquals(0, r.member("binh@x.vn").orElseThrow().contribution().total(), 1e-9, "chỉ chạy Prettier");
+        }
+    }
+
+    @Test
+    void uiWorkIsCountedSeparatelyExceptInTests() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write("web/src/theme.scss", "$main: #333;\n.card {\n  color: $main;\n}\n")
+                    .write("web/src/theme.css", ".card { color: red; padding: 4px; }\n")
+                    .commit("An", "an@x.vn", "theme");
+            t.write("web/src/Cart.test.jsx", "it(renders, () => {\n  render(<div className=cart>a</div>);\n"
+                    + "  expect(screen.getByText(a)).toBeTruthy();\n});\n")
+                    .commit("Binh", "binh@x.vn", "test");
+            AnalysisReport r = new Analyzer(options).analyze(dir);
+
+            Contribution an = r.member("an@x.vn").orElseThrow().contribution();
+            assertEquals(0, an.volume(), 1e-9);
+            assertEquals(4 * 0.1 + 3 * 0.1, an.ui(), 1e-9, "4 dòng SCSS + 1 rule và 2 khai báo CSS");
+            Contribution binh = r.member("binh@x.vn").orElseThrow().contribution();
+            assertEquals(0, binh.ui(), 1e-9, "thẻ JSX trong test thuộc về kiểm thử");
+            assertTrue(binh.tests() > 0.5, String.valueOf(binh.tests()));
         }
     }
 

@@ -11,6 +11,7 @@ import java.util.List;
  * @param linesPct theo số dòng thêm/xóa, không lọc gì
  * @param blamePct theo {@code git blame} thường ở HEAD
  * @param volumePct ContribLens: khối lượng code chính
+ * @param uiPct ContribLens: giao diện (thẻ JSX, thuộc tính trình bày, CSS)
  * @param survivalPct ContribLens: dòng code còn sống ở HEAD
  * @param testsPct ContribLens: kiểm thử
  * @param docsPct ContribLens: tài liệu
@@ -19,10 +20,12 @@ import java.util.List;
  * @param flags cảnh báo cần người xem xét, không phải kết luận
  */
 public record MemberSummary(String id, String name, boolean bot, double commitsPct, double linesPct, double blamePct,
-                            double volumePct, double survivalPct, double testsPct, double docsPct,
+                            double volumePct, double uiPct, double survivalPct, double testsPct, double docsPct,
                             double aiAssistedPct, List<String> flags) {
 
-    /** Tỉ lệ giữa phần trăm theo dòng và phần trăm khối lượng từ đó trở lên thì gắn cờ nghi thổi phồng. */
+    /**
+     * Tỉ lệ giữa phần trăm theo dòng và phần trăm khối lượng cộng giao diện từ đó trở lên thì gắn cờ nghi thổi phồng.
+     */
     public static final double INFLATION_RATIO = 3.0;
     /** Không gắn cờ cho người có phần trăm theo dòng nhỏ hơn mức này: chênh lệch nhỏ không đáng xem. */
     public static final double INFLATION_MIN_LINES_PCT = 10.0;
@@ -34,14 +37,16 @@ public record MemberSummary(String id, String name, boolean bot, double commitsP
         for (MemberReport m : r.members()) {
             double lines = r.share(m, x -> x.baselines().linesChanged());
             double volume = r.share(m, x -> x.contribution().volume());
+            double code = r.share(m, x -> x.contribution().volume() + x.contribution().ui());
             List<String> flags = new ArrayList<>();
-            if (!m.member().bot() && lines >= INFLATION_MIN_LINES_PCT && lines > INFLATION_RATIO * volume) {
+            if (!m.member().bot() && lines >= INFLATION_MIN_LINES_PCT && lines > INFLATION_RATIO * code) {
                 flags.add(FLAG_INFLATED + String.format(java.util.Locale.ROOT,
-                        ": %.0f%% số dòng nhưng chỉ %.0f%% khối lượng code", lines, volume));
+                        ": %.0f%% số dòng nhưng chỉ %.0f%% khối lượng code và giao diện", lines, code));
             }
             result.add(new MemberSummary(m.id(), m.member().displayName(), m.member().bot(),
                     r.share(m, x -> x.baselines().commits()), lines,
                     r.share(m, x -> x.baselines().blameLines()), volume,
+                    r.share(m, x -> x.contribution().ui()),
                     r.share(m, x -> x.survivingLines()),
                     r.share(m, x -> x.contribution().tests()),
                     r.share(m, x -> x.contribution().docs()),
