@@ -233,6 +233,8 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 
 **Xong khi:** SWP391 chạy đầy đủ dưới 150 s lần đầu, dưới 20 s ở lần chạy thứ hai khi không có commit mới.
 
+**Kết quả (20/12/2026):** đạt lúc máy chạy bình thường. SWP391 giảm từ 233 s xuống 89 s lần đầu, còn 5 s khi chạy lại. Lúc máy hạ xung, bản cũ mất 396 s và bản mới 151 s lần đầu, 9 s khi chạy lại. Báo cáo giống hệt bản cũ theo từng file. Ngoài blame song song và cache, chấm điểm cũng chạy song song: phần chỉ phụ thuộc commit chạy trên nhiều luồng, phần phụ thuộc commit trước giữ tuần tự. Cache đặt ở `~/.contriblens/cache` thay vì trong repo, để repo nộp lên không mang sẵn kết quả giả. Blame vẫn chạy lại toàn bộ khi đầu nhánh đổi. Chi tiết ở [hieu-nang.md](hieu-nang.md).
+
 ### A9. Công giải quyết conflict khi merge
 
 - Với merge commit, tìm các dòng có trong kết quả merge nhưng không có ở cha nào. Đó là phần người merge tự viết khi giải quyết conflict.
@@ -923,7 +925,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] A5 Sửa nhãn MINIFIED / DATA_DUMP
 - [x] A6 Di chuyển file và viết lại liên tục
 - [x] A7 Trọng số xóa code
-- [ ] A8 Hiệu năng (blame song song, cache)
+- [x] A8 Hiệu năng (blame song song, cache)
 - [ ] A9 Công giải quyết conflict
 - [ ] A10 Hoàn thiện nhận diện AI
 - [ ] A11 Báo cáo và tài liệu
