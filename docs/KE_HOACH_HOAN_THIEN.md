@@ -253,6 +253,14 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 - Thêm vào báo cáo HTML một mục riêng "Dấu vết trợ lý AI" (hiện chỉ có trong ghi chú).
 - Danh sách trợ lý AI và mẫu nhận diện chuyển ra file tài nguyên để cập nhật không cần sửa code.
 
+**Kết quả (20/12/2026):** đạt.
+
+- Mỗi file hay thư mục cấu hình AI liệt kê mọi commit làm nó xuất hiện hay biến mất (so với commit cha đầu tiên), số commit của từng người sửa bên trong khi nó vẫn còn, và nó còn ở bản cuối hay không.
+- Báo cáo HTML có mục "Dấu vết trợ lý AI" ngay sau bảng tổng quan; `report.json` có thêm `aiConfig`.
+- Mẫu nhận diện nằm trong `ai-agents.txt`, mỗi dòng một quy tắc. Danh sách có thêm `.mcp.json`, `GEMINI.md`, `*.instructions.md`, `.clinerules`, `.roo`, `.kiro`, `.junie`, `.continue`.
+- Đo lại SWP391 thì thấy ghi chú ở mục 2 hiểu nhầm: `.agents/` không bị xóa rồi thêm lại. Commit thứ hai (`2454dc3`) thêm một skill vào thư mục đã có, giờ hiện ở cột "Sửa bên trong".
+- Điểm của SWP391 và petclinic không đổi.
+
 ### A11. Sắp xếp lại báo cáo
 
 - Báo cáo HTML: thêm cột "Giao diện", "Dữ liệu mẫu", "Dọn dẹp"; nhóm cột thành "Cách đếm thông thường", "ContribLens", "Phụ".
@@ -920,7 +928,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 ### Danh sách kiểm tra
 
 **Việc nhỏ còn treo**
-- [ ] Gắn tag `v0.1.1`
+- [x] Gắn tag `v0.1.1`
 
 **Giai đoạn A** (`v0.2-core`)
 - [x] A1 Chọn nhánh, tiến độ, thời gian từng bước
@@ -933,7 +941,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] A7 Trọng số xóa code
 - [x] A8 Hiệu năng (blame song song, cache)
 - [x] A9 Công giải quyết conflict
-- [ ] A10 Hoàn thiện nhận diện AI
+- [x] A10 Hoàn thiện nhận diện AI
 - [ ] A11 Báo cáo và tài liệu
 
 **Giai đoạn B** (`v0.3-bench`)
