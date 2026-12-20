@@ -241,6 +241,12 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 - Tính các dòng này cho người merge, trọng số như code thường, ghi lý do "giải quyết conflict".
 - Merge do GitHub tạo (bấm nút merge trên web) không có conflict nên tự nhiên được 0.
 
+**Kết quả (20/12/2026):** đạt. Dòng không có ở cha nào được tìm bằng cách diff với từng cha, bỏ qua khác biệt khoảng trắng. Số dòng khớp với `git show --cc`, lệch 1–2 dòng ở hai file. Thêm hai điều so với kế hoạch: đoạn dòng mới mà phần lớn đã có ở file khác cùng loại trong cha là chép, không tính; dấu conflict bị commit lên được ghi vào lý do. Số commit và số dòng ở các cột đối chiếu vẫn không tính merge.
+
+- **SWP391:** 4 trong 112 merge có dòng tự viết, đều của cùng một thành viên, cộng 94,5 điểm (0,3% điểm của người đó). Merge lớn nhất (`305ffa5`) viết 99 dòng Java mới ngay trong merge. Merge `5ccc587` gom các bảng từ file migration vào `database_init.sql` nhưng có thêm dấu `` ` `` quanh tên, nên vẫn được tính như viết mới (giống commit thường); ghi ở phần giới hạn trong README.
+- **petclinic:** 0 trong 85 merge.
+- Các commit khác giữ nguyên điểm. Thời gian chạy tăng khoảng 1–2 s trên SWP391.
+
 ### A10. Hoàn thiện nhận diện AI
 
 - Ghi chú file cấu hình AI liệt kê mọi lần thêm và xóa, không chỉ lần đầu.
@@ -926,7 +932,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] A6 Di chuyển file và viết lại liên tục
 - [x] A7 Trọng số xóa code
 - [x] A8 Hiệu năng (blame song song, cache)
-- [ ] A9 Công giải quyết conflict
+- [x] A9 Công giải quyết conflict
 - [ ] A10 Hoàn thiện nhận diện AI
 - [ ] A11 Báo cáo và tài liệu
 
