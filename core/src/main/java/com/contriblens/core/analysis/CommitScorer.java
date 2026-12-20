@@ -133,10 +133,11 @@ final class CommitScorer {
      * Kết quả của {@link #prepare}.
      *
      * @param done các file theo thứ tự trong commit; file có cây cú pháp còn {@code null}, chờ {@link #finish}
+     * @param notes lý do đã biết từ bước này, ghi trước các lý do khác
      */
     record Prepared(CommitInfo commit, Map<FileChange, FileReport> done, List<Diffed> diffs,
                     RefactoringDetector.Result found, List<String> movedAway, List<String> movedIn,
-                    Map<String, Double> sizes) {
+                    Map<String, Double> sizes, List<String> notes) {
     }
 
     /**
@@ -144,6 +145,9 @@ final class CommitScorer {
      * nhiều commit; kết quả phải được đưa vào {@link #finish} theo đúng thứ tự thời gian.
      */
     Prepared prepare(CommitInfo c) {
+        if (c.isMerge()) {
+            return prepareMerge(c);
+        }
         Map<FileChange, FileReport> done = new LinkedHashMap<>();
         List<SyntaxFile> pending = new ArrayList<>();
         List<String> movedAway = new ArrayList<>();
@@ -251,7 +255,7 @@ final class CommitScorer {
                 sizes.put(sizeKey(f), sizeOf(full));
             }
         });
-        return new Prepared(c, done, diffs, found, movedAway, movedIn, sizes);
+        return new Prepared(c, done, diffs, found, movedAway, movedIn, sizes, List.of());
     }
 
     /** Chấm cả commit một lần, như {@link #prepare} rồi {@link #finish}. */
@@ -270,6 +274,7 @@ final class CommitScorer {
         List<String> reasons = new ArrayList<>();
         Map<FileChange, FileReport> done = new LinkedHashMap<>(p.done());
         RefactoringDetector.Result found = p.found();
+        reasons.addAll(p.notes());
         if (found.error() != null) {
             reasons.add("RefactoringMiner lỗi, bỏ qua bước nhận diện refactoring: " + found.error());
         }
@@ -343,6 +348,70 @@ final class CommitScorer {
                     + String.join(", ", duplicatedNames));
         }
         return new Scored(files, total, reasons, found.refactorings());
+    }
+
+    /**
+     * Merge commit: chỉ tính các dòng không có ở cha nào, thường là phần người merge tự viết khi giải quyết conflict.
+     * Tính theo dòng như file không có cây cú pháp, cho người merge. Dòng chỉ lấy từ một trong hai phía, kể cả khi
+     * ghép cả hai phía lại, không được tính: đó là code của người viết ở nhánh kia. Merge không có conflict được 0.
+     */
+    private Prepared prepareMerge(CommitInfo c) {
+        Map<FileChange, FileReport> done = new LinkedHashMap<>();
+        List<String> resolved = new ArrayList<>();
+        List<String> markers = new ArrayList<>();
+        List<String> copied = new ArrayList<>();
+        for (GitRepository.MergeEdit e : repo.mergeEdits(c.sha())) {
+            if (e.copied() > 0) {
+                copied.add(e.path() + " (" + e.copied() + " dòng)");
+            }
+            String text = repo.read(e.blob());
+            FileClassifier.FileClass fc = classifier.classify(e.path(), false, text);
+            int n = e.lines().length;
+            FileChange key = new FileChange(FileChange.Type.MODIFY, e.path(), e.path(), null, e.blob(), n, 0, false);
+            if (e.markers() > 0) {
+                markers.add(e.path() + " (" + e.markers() + " dòng)");
+            }
+            if (fc.kind() == FileKind.IGNORED) {
+                done.put(key, FileReport.ignored(e.path(), null, fc.kind(), fc.reason(), n, 0));
+                continue;
+            }
+            int lines = n;
+            int data = 0;
+            if (fc.kind() == FileKind.DATA) {
+                lines = 0;
+                data = n;
+            } else if (fc.kind().isCode() && sql(e.path())) {
+                SqlScript.Lines sqlLines = SqlScript.lines(text, SqlScript.seedFile(e.path()));
+                lines = 0;
+                for (int i : e.lines()) {
+                    switch (sqlLines.classOf(i)) {
+                        case SqlScript.CODE -> lines++;
+                        case SqlScript.DATA_LINE -> data++;
+                        default -> {
+                        }
+                    }
+                }
+            }
+            Map<UnitKind, Integer> units = data > 0 ? Map.of(UnitKind.DATA, data) : Map.of();
+            done.put(key, new FileReport(e.path(), null, fc.kind(), null, n, 0, units, lines, lines > 0 || data == 0,
+                    false, byLines(fc.kind(), e.path(), lines, data)));
+            if (lines + data > 0) {
+                resolved.add(e.path() + " (" + (lines + data) + " dòng)");
+            }
+        }
+        List<String> notes = new ArrayList<>();
+        if (!resolved.isEmpty()) {
+            notes.add("Giải quyết conflict khi merge: dòng không có ở nhánh nào được tính cho người merge, theo dòng: "
+                    + String.join(", ", resolved));
+        }
+        if (!copied.isEmpty()) {
+            notes.add("Dòng trong merge chép từ file khác đã có ở nhánh cha, không tính: " + String.join(", ", copied));
+        }
+        if (!markers.isEmpty()) {
+            notes.add("Merge còn để lại dấu conflict (<<<<<<<, =======, >>>>>>>), không tính điểm: "
+                    + String.join(", ", markers));
+        }
+        return new Prepared(c, done, List.of(), RefactoringDetector.Result.NONE, List.of(), List.of(), Map.of(), notes);
     }
 
     /**

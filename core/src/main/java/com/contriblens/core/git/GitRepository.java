@@ -15,6 +15,7 @@ import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 import org.eclipse.jgit.treewalk.AbstractTreeIterator;
 import org.eclipse.jgit.treewalk.CanonicalTreeParser;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
+import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.util.io.DisabledOutputStream;
 
 import java.io.IOException;
@@ -23,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** Đọc lịch sử commit và nội dung file của một repo git, chỉ đọc, không sửa gì trong repo. */
 public final class GitRepository implements AutoCloseable {
@@ -163,6 +165,193 @@ public final class GitRepository implements AutoCloseable {
                     blob(e.getOldId()), blob(e.getNewId()), added, deleted, binary));
         }
         return changes;
+    }
+
+    /**
+     * Một file trong merge commit có dòng không lấy từ cha nào: phần người merge tự viết, thường là khi giải quyết
+     * conflict.
+     *
+     * @param blob nội dung file trong merge commit
+     * @param lines số thứ tự (từ 0) các dòng tự viết: không trống, không phải dấu conflict, là dòng thêm khi so với
+     *              từng cha (bỏ qua khác biệt khoảng trắng), và không thuộc đoạn chép từ file khác của cha
+     * @param markers số dòng dấu conflict ({@code <<<<<<<}, {@code =======}, {@code >>>>>>>}) bị commit lên
+     * @param copied số dòng không có ở bản của file này trong các cha, nhưng thuộc đoạn đã có ở file khác cùng loại
+     *               trong cha (chép sang, không phải tự viết)
+     */
+    public record MergeEdit(String path, String blob, int[] lines, int markers, int copied) {
+    }
+
+    /** Dòng ngắn hơn chừng này ký tự (bỏ khoảng trắng) quá phổ biến để làm bằng chứng chép code, vd. {@code }}. */
+    static final int COPY_EVIDENCE_CHARS = 10;
+
+    /**
+     * Các file của merge commit {@code sha} có dòng không có ở cha nào. File giống hệt bản của một cha (lấy nguyên
+     * một phía) không có trong danh sách; merge không có conflict, như khi bấm nút merge trên GitHub, cho danh sách
+     * rỗng. Gọi song song được.
+     */
+    public List<MergeEdit> mergeEdits(String sha) {
+        try (RevWalk walk = new RevWalk(repo);
+             DiffFormatter df = new DiffFormatter(DisabledOutputStream.INSTANCE)) {
+            df.setRepository(repo);
+            df.setDiffComparator(RawTextComparator.DEFAULT);
+            df.setDetectRenames(true);
+            RevCommit c = walk.parseCommit(ObjectId.fromString(sha));
+            if (c.getParentCount() < 2) {
+                return List.of();
+            }
+            // Với mỗi cha: đường dẫn trong merge → blob của file đó ở cha (null nếu cha không có file này).
+            List<Map<String, String>> sides = new ArrayList<>();
+            for (RevCommit parent : c.getParents()) {
+                Map<String, String> changed = new java.util.LinkedHashMap<>();
+                for (DiffEntry e : df.scan(tree(walk.parseCommit(parent)), tree(c))) {
+                    if (e.getChangeType() != DiffEntry.ChangeType.DELETE) {
+                        changed.put(e.getNewPath(), e.getChangeType() == DiffEntry.ChangeType.ADD ? null
+                                : blob(e.getOldId()));
+                    }
+                }
+                sides.add(changed);
+            }
+            List<MergeEdit> edits = new ArrayList<>();
+            Map<String, java.util.Set<String>> known = new java.util.HashMap<>(); // đuôi file → dòng đã có ở các cha
+            for (String path : sides.get(0).keySet()) {
+                // File chỉ khác một số cha thì đã lấy nguyên từ cha còn lại.
+                if (!sides.stream().allMatch(side -> side.containsKey(path))) {
+                    continue;
+                }
+                TreeWalk tw = TreeWalk.forPath(repo, path, c.getTree());
+                if (tw == null) {
+                    continue;
+                }
+                String newBlob = tw.getObjectId(0).name();
+                byte[] content = bytes(newBlob);
+                if (isBinary(content)) {
+                    continue;
+                }
+                org.eclipse.jgit.diff.RawText merged = new org.eclipse.jgit.diff.RawText(content);
+                boolean[] fresh = new boolean[merged.size()];
+                java.util.Arrays.fill(fresh, true);
+                for (Map<String, String> side : sides) {
+                    boolean[] inserted = new boolean[merged.size()];
+                    for (Edit e : org.eclipse.jgit.diff.DiffAlgorithm
+                            .getAlgorithm(org.eclipse.jgit.diff.DiffAlgorithm.SupportedAlgorithm.HISTOGRAM)
+                            .diff(RawTextComparator.WS_IGNORE_ALL, rawText(side.get(path)), merged)) {
+                        for (int i = e.getBeginB(); i < e.getEndB(); i++) {
+                            inserted[i] = true;
+                        }
+                    }
+                    for (int i = 0; i < fresh.length; i++) {
+                        fresh[i] &= inserted[i];
+                    }
+                }
+                List<Integer> candidates = new ArrayList<>();
+                int markers = 0;
+                for (int i = 0; i < fresh.length; i++) {
+                    String line = merged.getString(i);
+                    if (!fresh[i] || line.isBlank()) {
+                        continue;
+                    }
+                    if (conflictMarker(line)) {
+                        markers++;
+                    } else {
+                        candidates.add(i);
+                    }
+                }
+                // Đoạn dòng mới liền nhau (chỉ cách nhau bởi dòng trống) mà phần lớn dòng đủ dài đã có ở file khác cùng
+                // loại trong cha thì là chép sang, vd. gom bảng từ file migration vào file schema.
+                List<Integer> lines = new ArrayList<>();
+                int copied = 0;
+                for (int start = 0; start < candidates.size(); ) {
+                    int end = start + 1;
+                    while (end < candidates.size() && blankBetween(merged, candidates.get(end - 1), candidates.get(end))) {
+                        end++;
+                    }
+                    java.util.Set<String> seen = known.computeIfAbsent(extension(path), ext -> linesIn(c.getParents(), ext, walk));
+                    int evidence = 0;
+                    int found = 0;
+                    for (int k = start; k < end; k++) {
+                        String n = squeeze(merged.getString(candidates.get(k)));
+                        if (n.length() >= COPY_EVIDENCE_CHARS) {
+                            evidence++;
+                            if (seen.contains(n)) {
+                                found++;
+                            }
+                        }
+                    }
+                    if (evidence > 0 && 2 * found > evidence) {
+                        copied += end - start;
+                    } else {
+                        lines.addAll(candidates.subList(start, end));
+                    }
+                    start = end;
+                }
+                if (!lines.isEmpty() || markers > 0 || copied > 0) {
+                    edits.add(new MergeEdit(path, newBlob, lines.stream().mapToInt(Integer::intValue).toArray(), markers,
+                            copied));
+                }
+            }
+            return edits;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static boolean blankBetween(org.eclipse.jgit.diff.RawText text, int from, int to) {
+        for (int i = from + 1; i < to; i++) {
+            if (!text.getString(i).isBlank()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String extension(String path) {
+        String name = path.substring(path.lastIndexOf('/') + 1).toLowerCase(java.util.Locale.ROOT);
+        int dot = name.lastIndexOf('.');
+        return dot < 0 ? name : name.substring(dot);
+    }
+
+    /** Dòng bỏ hết khoảng trắng: so như {@link RawTextComparator#WS_IGNORE_ALL}. */
+    private static String squeeze(String line) {
+        StringBuilder b = new StringBuilder(line.length());
+        for (int i = 0; i < line.length(); i++) {
+            if (!Character.isWhitespace(line.charAt(i))) {
+                b.append(line.charAt(i));
+            }
+        }
+        return b.toString();
+    }
+
+    /** Mọi dòng đủ dài (đã bỏ khoảng trắng) của các file có đuôi {@code ext} trong các commit {@code parents}. */
+    private java.util.Set<String> linesIn(RevCommit[] parents, String ext, RevWalk walk) {
+        java.util.Set<String> lines = new java.util.HashSet<>();
+        java.util.Set<String> blobs = new java.util.HashSet<>();
+        try (TreeWalk tw = new TreeWalk(repo)) {
+            for (RevCommit parent : parents) {
+                tw.reset(walk.parseCommit(parent).getTree());
+                tw.setRecursive(true);
+                while (tw.next()) {
+                    if (!extension(tw.getPathString()).equals(ext) || !blobs.add(tw.getObjectId(0).name())) {
+                        continue;
+                    }
+                    byte[] content = bytes(tw.getObjectId(0).name());
+                    if (isBinary(content)) {
+                        continue;
+                    }
+                    new String(content, StandardCharsets.UTF_8).lines().map(GitRepository::squeeze)
+                            .filter(l -> l.length() >= COPY_EVIDENCE_CHARS).forEach(lines::add);
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return lines;
+    }
+
+    /** Dòng do git chèn khi có conflict: {@code <<<<<<< nhánh}, {@code =======}, {@code >>>>>>> nhánh}. */
+    static boolean conflictMarker(String line) {
+        String l = line.stripTrailing();
+        return l.equals("=======") || (l.startsWith("<<<<<<<") || l.startsWith(">>>>>>>"))
+                && (l.length() == 7 || l.charAt(7) == ' ');
     }
 
     /**

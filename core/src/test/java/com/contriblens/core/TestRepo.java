@@ -138,6 +138,21 @@ public final class TestRepo implements AutoCloseable {
         }
     }
 
+    /**
+     * Bắt đầu merge nhánh {@code name} vào nhánh hiện tại nhưng chưa commit, kể cả khi có conflict (file khi đó có
+     * dấu conflict). Ghi nội dung đã giải quyết rồi gọi {@link #commit} để tạo merge commit.
+     */
+    public TestRepo startMerge(String name) {
+        try {
+            git.merge().include(git.getRepository().resolve(name))
+                    .setFastForward(org.eclipse.jgit.api.MergeCommand.FastForwardMode.NO_FF)
+                    .setCommit(false).call();
+            return this;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Merge nhánh {@code name} vào nhánh hiện tại bằng một merge commit; trả về sha. */
     public String merge(String name, String authorName, String email) {
         try {

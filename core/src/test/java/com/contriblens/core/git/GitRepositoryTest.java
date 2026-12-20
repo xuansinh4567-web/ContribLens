@@ -155,4 +155,15 @@ class GitRepositoryTest {
     private static FileChange find(List<FileChange> changes, String path) {
         return changes.stream().filter(f -> path.equals(f.path())).findFirst().orElseThrow();
     }
+
+    @Test
+    void recognisesConflictMarkers() {
+        assertTrue(GitRepository.conflictMarker("<<<<<<< HEAD"));
+        assertTrue(GitRepository.conflictMarker("======="));
+        assertTrue(GitRepository.conflictMarker(">>>>>>> feature/cart  "));
+        assertTrue(GitRepository.conflictMarker(">>>>>>>"));
+        assertFalse(GitRepository.conflictMarker("<<<<<<<<"));
+        assertFalse(GitRepository.conflictMarker("// ======="));
+        assertFalse(GitRepository.conflictMarker("========"));
+    }
 }

@@ -135,10 +135,14 @@ public final class Analyzer {
             Map<String, Contribution> contributions = new HashMap<>();
             Map<String, Contribution> aiAssisted = new HashMap<>();
             for (CommitReport report : commits) {
-                if (report.inWindow() && !report.merge()) {
-                    long[] b = baseline.computeIfAbsent(report.memberId(), k -> new long[3]);
-                    b[0]++;
-                    b[1] += report.linesChanged();
+                if (report.inWindow()) {
+                    // Số commit và số dòng (các cách đo đối chứng) không tính merge, như git log --numstat. Điểm thì có:
+                    // merge commit chỉ được điểm cho phần tự viết khi giải quyết conflict.
+                    if (!report.merge()) {
+                        long[] b = baseline.computeIfAbsent(report.memberId(), k -> new long[3]);
+                        b[0]++;
+                        b[1] += report.linesChanged();
+                    }
                     List<String> credited = report.creditedIds();
                     Contribution share = report.contribution().times(1.0 / credited.size());
                     for (String id : credited) {

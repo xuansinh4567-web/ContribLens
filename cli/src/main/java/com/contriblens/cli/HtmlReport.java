@@ -167,7 +167,8 @@ final class HtmlReport {
         for (MemberSummary s : summary) {
             MemberReport m = r.member(s.id()).orElseThrow();
             List<CommitReport> commits = r.commits().stream()
-                    .filter(c -> c.inWindow() && !c.merge() && c.creditedIds().contains(s.id()))
+                    .filter(c -> c.inWindow() && c.creditedIds().contains(s.id())
+                            && (!c.merge() || !c.files().isEmpty()))
                     .sorted(Comparator.comparing(CommitReport::authoredAt))
                     .toList();
             Contribution c = m.contribution();
