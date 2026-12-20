@@ -222,6 +222,8 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 - Thêm trọng số `deletion` riêng (mặc định chờ quyết định ở mục 16; đề xuất 0,25 cho xóa thuần và 0 cho xóa file người khác vừa thêm dưới 7 ngày).
 - Báo cáo hiện riêng "Dọn dẹp" để việc xóa code chết không bị coi là vô ích nhưng cũng không bằng viết mới.
 
+**Kết quả (20/12/2026):** đã chốt xóa thuần 0 và xóa file người khác vừa thêm dưới 7 ngày 0 (không tính cả Dọn dẹp). Cột Dọn dẹp đo phần bị xóa theo trọng số như viết mới, không cộng vào điểm. File tính theo dòng giờ tính dòng sửa một lần. SWP391: tổng điểm giảm 6%; commit gỡ luồng thanh toán cũ từ 574 còn 12 điểm, 562 điểm dọn dẹp. petclinic: người bảo trì chính có 51% phần dọn dẹp, phần Khối lượng giảm từ 27% xuống 17%.
+
 ### A8. Hiệu năng
 
 - Chạy `git blame` song song bằng thread pool (mỗi file một việc, số luồng bằng số nhân CPU).
@@ -876,7 +878,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 
 | # | Câu hỏi | Đề xuất | Ảnh hưởng tới |
 |---|---|---|---|
-| 1 | Xóa code có được điểm không, bao nhiêu? | 0,25 cho xóa thuần; 0 cho xóa code người khác vừa thêm dưới 7 ngày | A7 |
+| 1 | Xóa code có được điểm không, bao nhiêu? | **Đã chốt:** 0 cho xóa thuần; 0 cho xóa file người khác vừa thêm dưới 7 ngày (đề xuất ban đầu 0,25) | A7 |
 | 2 | Có nâng dự án lên Java 25 để dùng tree-sitter không? | Không cần: tree-sitter-ng chạy trên Java 21 (đã chốt sau spike A2) | A2 |
 | 3 | Preset quy trình mặc định cho đồ án sinh viên | `do-an-sinh-vien` (dựa trên GitHub Flow + Conventional Commits) | C |
 | 4 | Model AI và ngân sách | `claude-opus-5-5` cho dịch quy tắc (chạy ít lần); phần đánh giá hàng loạt có dùng model rẻ hơn không là quyết định của bạn | E |
@@ -920,7 +922,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] A4 Dữ liệu mẫu (SQL seed, file dịch, literal lớn)
 - [x] A5 Sửa nhãn MINIFIED / DATA_DUMP
 - [x] A6 Di chuyển file và viết lại liên tục
-- [ ] A7 Trọng số xóa code
+- [x] A7 Trọng số xóa code
 - [ ] A8 Hiệu năng (blame song song, cache)
 - [ ] A9 Công giải quyết conflict
 - [ ] A10 Hoàn thiện nhận diện AI
