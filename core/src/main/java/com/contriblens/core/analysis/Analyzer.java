@@ -1,7 +1,6 @@
 package com.contriblens.core.analysis;
 
 import com.contriblens.core.filter.FileClassifier;
-import com.contriblens.core.filter.FileKind;
 import com.contriblens.core.git.CommitInfo;
 import com.contriblens.core.git.GitBlame;
 import com.contriblens.core.git.GitRepository;
@@ -15,10 +14,19 @@ import com.contriblens.core.refactoring.RefactoringDetector;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Chạy toàn bộ phép đo trên một repo. */
 public final class Analyzer {
@@ -57,11 +65,22 @@ public final class Analyzer {
             FileClassifier classifier = new FileClassifier(options.ignoreGlobs());
 
             CommitScorer scorer = new CommitScorer(repo, classifier, options.weights(),
-                    options.refactorings() ? new RefactoringDetector() : null, FileMoves.find(history, repo, classifier));
+                    options.refactorings() ? RefactoringDetector::new : null, FileMoves.find(history, repo, classifier));
             List<CommitReport> commits = new ArrayList<>();
             Map<String, String> aiConfig = new java.util.LinkedHashMap<>(); // gốc cấu hình AI → ai thêm, khi nào
             progress.start("Chấm điểm từng commit", history.size());
+            // ForkJoinPool: trong một commit, các file được diff song song trên cùng nhóm luồng (parallelStream), và luồng
+            // đang chờ việc con thì làm hộ việc khác thay vì đứng yên.
+            ForkJoinPool pool = new ForkJoinPool(THREADS);
+            Deque<Future<CommitScorer.Prepared>> ahead = new ArrayDeque<>();
+            int submitted = 0;
+            try {
             for (CommitInfo c : history) {
+                while (submitted < history.size() && ahead.size() < THREADS * LOOKAHEAD_PER_THREAD) {
+                    CommitInfo next = history.get(submitted++);
+                    ahead.add(pool.submit(() -> scorer.prepare(next)));
+                }
+                CommitScorer.Prepared prepared = await(ahead.poll());
                 progress.advance();
                 Member author = identities.resolve(c.author());
                 List<Person> coPeople = CoAuthors.parse(c.message());
@@ -71,7 +90,7 @@ public final class Analyzer {
                         .filter(id -> !id.equals(author.id())).distinct().toList();
                 List<String> agents = List.copyOf(AiAgents.inCommit(c.author(), coPeople, c.message()));
 
-                CommitScorer.Scored scored = scorer.score(c, author.id());
+                CommitScorer.Scored scored = scorer.finish(prepared, author.id());
                 commits.add(new CommitReport(c.sha(), author.id(), coAuthors, c.authoredAt(), c.subject(),
                         c.isMerge(), options.inWindow(c.authoredAt()), scored.files(), scored.contribution(),
                         scored.reasons(), scored.refactorings(), agents));
@@ -83,11 +102,14 @@ public final class Analyzer {
                     }
                 }
             }
+            } finally {
+                pool.shutdownNow();
+            }
             double rm = scorer.refactoringSeconds();
             double scoring = (System.nanoTime() - t) / 1e9;
-            timings.put("Chấm điểm (AST)", round(scoring - rm));
+            timings.put("Chấm điểm", round(scoring));
             if (options.refactorings()) {
-                timings.put("RefactoringMiner", round(rm));
+                timings.put("RefactoringMiner (cộng các luồng)", round(rm));
             }
             progress.finish(scoring);
             t = System.nanoTime();
@@ -131,22 +153,26 @@ public final class Analyzer {
                     String head = target.commit();
                     List<GitRepository.TrackedFile> files = repo.filesAt(head);
                     progress.start("git blame", files.size());
-                    for (GitRepository.TrackedFile f : files) {
-                        progress.advance();
-                        if (f.binary()) {
-                            continue;
+                    // Mỗi file một tiến trình git blame, chạy song song; kết quả được cộng theo đúng thứ tự file.
+                    ExecutorService blamers = Executors.newFixedThreadPool(THREADS, daemon("contriblens-blame"));
+                    try {
+                        List<Future<Blamed>> blamed = new ArrayList<>();
+                        for (GitRepository.TrackedFile f : files) {
+                            blamed.add(f.binary() ? null : blamers.submit(() -> blame(blame, head, f, repo, classifier)));
                         }
-                        for (GitBlame.Line line : blame.blame(head, f.path(), false)) {
-                            baseline.computeIfAbsent(identities.resolve(line.author()).id(), k -> new long[3])[2]++;
-                        }
-                        FileKind kind = classifier.classify(f.path(), false, repo.read(f.blob())).kind();
-                        if (kind.isCode()) {
-                            for (GitBlame.Line line : blame.blame(head, f.path(), true)) {
-                                if (Survival.counts(line.content())) {
-                                    surviving.merge(identities.resolve(line.author()).id(), 1L, Long::sum);
-                                }
+                        for (Future<Blamed> future : blamed) {
+                            progress.advance();
+                            if (future == null) {
+                                continue;
                             }
+                            Blamed b = await(future);
+                            b.lines().forEach((person, n) ->
+                                    baseline.computeIfAbsent(identities.resolve(person).id(), k -> new long[3])[2] += n);
+                            b.surviving().forEach((person, n) ->
+                                    surviving.merge(identities.resolve(person).id(), n, Long::sum));
                         }
+                    } finally {
+                        blamers.shutdownNow();
                     }
                     t = lap(timings, "git blame", t, progress);
                 } else {
@@ -165,6 +191,66 @@ public final class Analyzer {
             return new AnalysisReport(AnalysisReport.ALGORITHM_VERSION, options.weights(), repoDir.toAbsolutePath().normalize().toString(),
                     target.commit(), Instant.now(), options.since(), options.until(), blameAvailable,
                     members, commits, notes, target.name(), timings);
+        }
+    }
+
+    /**
+     * Kết quả blame của một file, đã đếm theo tác giả git.
+     *
+     * @param lines số dòng theo git blame thường
+     * @param surviving số dòng code có nghĩa còn sống (blame bỏ qua khoảng trắng, theo dấu code di chuyển); rỗng nếu
+     *                  file không phải code
+     */
+    private record Blamed(Map<Person, Long> lines, Map<Person, Long> surviving) {
+    }
+
+    private static Blamed blame(GitBlame blame, String head, GitRepository.TrackedFile f, GitRepository repo,
+                                FileClassifier classifier) {
+        Map<Person, Long> lines = new java.util.LinkedHashMap<>();
+        for (GitBlame.Line line : blame.blame(head, f.path(), false)) {
+            lines.merge(line.author(), 1L, Long::sum);
+        }
+        Map<Person, Long> surviving = new java.util.LinkedHashMap<>();
+        if (classifier.classify(f.path(), false, repo.read(f.blob())).kind().isCode()) {
+            for (GitBlame.Line line : blame.blame(head, f.path(), true)) {
+                if (Survival.counts(line.content())) {
+                    surviving.merge(line.author(), 1L, Long::sum);
+                }
+            }
+        }
+        return new Blamed(lines, surviving);
+    }
+
+    /** Số luồng chạy song song phần chấm điểm và git blame. */
+    static final int THREADS = Math.max(1, Integer.getInteger("contriblens.threads", Runtime.getRuntime().availableProcessors()));
+    /** Mỗi luồng chuẩn bị trước tối đa chừng này commit, để không giữ quá nhiều kết quả trong bộ nhớ. */
+    private static final int LOOKAHEAD_PER_THREAD = 16;
+
+    /** Luồng nền: không giữ chương trình chạy khi luồng chính đã xong hoặc gặp lỗi. */
+    static ThreadFactory daemon(String name) {
+        AtomicInteger n = new AtomicInteger();
+        return r -> {
+            Thread t = new Thread(r, name + "-" + n.incrementAndGet());
+            t.setDaemon(true);
+            return t;
+        };
+    }
+
+    /** Chờ kết quả, đưa lỗi của luồng con ra như thể nó xảy ra ở đây. */
+    static <T> T await(Future<T> f) {
+        try {
+            return f.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException r) {
+                throw r;
+            }
+            if (e.getCause() instanceof Error err) {
+                throw err;
+            }
+            throw new IllegalStateException(e.getCause());
         }
     }
 

@@ -24,10 +24,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /**
- * Tính điểm từng file và cả commit. Giữ trạng thái giữa các commit (chỉ mục thân method đã từng có)
- * nên phải được gọi theo thứ tự thời gian.
+ * Tính điểm từng file và cả commit. {@link #prepare} chạy song song được; {@link #finish} giữ trạng thái giữa các
+ * commit (thân method đã từng có, trần viết lại, ai thêm file nào) nên phải được gọi theo thứ tự thời gian.
  */
 final class CommitScorer {
 
@@ -37,9 +38,9 @@ final class CommitScorer {
     private final GitRepository repo;
     private final FileClassifier classifier;
     private final Weights weights;
-    private final RefactoringDetector refactorings;
+    private final ThreadLocal<RefactoringDetector> refactorings;
     private final FileMoves moves;
-    private long refactoringNanos;
+    private final java.util.concurrent.atomic.AtomicLong refactoringNanos = new java.util.concurrent.atomic.AtomicLong();
     private final JavaDiffer differ = new JavaDiffer();
     private final ScriptDiffer scriptDiffer = new ScriptDiffer();
     private final Set<Long> knownBodies = new HashSet<>();
@@ -80,21 +81,22 @@ final class CommitScorer {
     private final Map<String, Double> sizeCache = new HashMap<>();
 
     /**
-     * @param refactorings bộ phát hiện refactoring, hoặc {@code null} để bỏ qua bước này
+     * @param refactorings tạo bộ phát hiện refactoring (mỗi luồng một bộ), hoặc {@code null} để bỏ qua bước này
      * @param moves file di chuyển mà git không nhận ra, xem {@link FileMoves}
      */
-    CommitScorer(GitRepository repo, FileClassifier classifier, Weights weights, RefactoringDetector refactorings,
+    CommitScorer(GitRepository repo, FileClassifier classifier, Weights weights,
+                 java.util.function.Supplier<RefactoringDetector> refactorings,
                  FileMoves moves) {
         this.repo = repo;
         this.classifier = classifier;
         this.weights = weights;
-        this.refactorings = refactorings;
+        this.refactorings = refactorings == null ? null : ThreadLocal.withInitial(refactorings);
         this.moves = moves;
     }
 
-    /** Tổng thời gian đã dành cho RefactoringMiner, tính bằng giây. */
+    /** Tổng thời gian đã dành cho RefactoringMiner, cộng mọi luồng, tính bằng giây. */
     double refactoringSeconds() {
-        return refactoringNanos / 1e9;
+        return refactoringNanos.get() / 1e9;
     }
 
     /** Kết quả chấm một commit. */
@@ -117,13 +119,30 @@ final class CommitScorer {
         }
     }
 
+    /** Kết quả diff cây cú pháp của một file, chưa xét các commit khác. */
+    record Diffed(FileChange change, FileClassifier.FileClass fc, FileDiff diff) {
+        boolean test() {
+            return fc.kind().isTest();
+        }
+    }
+
     /**
-     * @param memberId người được tính commit, để áp trần viết lại liên tục theo từng người
+     * Kết quả của {@link #prepare}.
+     *
+     * @param done các file theo thứ tự trong commit; file có cây cú pháp còn {@code null}, chờ {@link #finish}
      */
-    Scored score(CommitInfo c, String memberId) {
-        List<String> reasons = new ArrayList<>();
+    record Prepared(CommitInfo commit, Map<FileChange, FileReport> done, List<Diffed> diffs,
+                    RefactoringDetector.Result found, List<String> movedAway, List<String> movedIn,
+                    Map<String, Double> sizes) {
+    }
+
+    /**
+     * Phần chấm điểm chỉ phụ thuộc chính commit: đọc file, RefactoringMiner, diff từng file. Gọi song song được cho
+     * nhiều commit; kết quả phải được đưa vào {@link #finish} theo đúng thứ tự thời gian.
+     */
+    Prepared prepare(CommitInfo c) {
         Map<FileChange, FileReport> done = new LinkedHashMap<>();
-        List<SyntaxFile> java = new ArrayList<>();
+        List<SyntaxFile> pending = new ArrayList<>();
         List<String> movedAway = new ArrayList<>();
         List<String> movedIn = new ArrayList<>();
         for (FileChange change : c.changes()) {
@@ -152,12 +171,18 @@ final class CommitScorer {
             SyntaxLanguage language = fc.kind() == FileKind.OTHER_CODE || fc.kind() == FileKind.OTHER_TEST
                     ? SyntaxLanguage.forPath(f.path()).orElse(null) : null;
             if (isJava || language != null) {
-                java.add(new SyntaxFile(f, fc, language, repo.read(f.oldBlob()), repo.read(f.newBlob())));
+                pending.add(new SyntaxFile(f, fc, language, null, null));
                 done.put(f, null); // giữ thứ tự file
             } else {
                 done.put(f, scoreByLines(f, fc, false));
             }
         }
+
+        // Đọc nội dung song song: commit lớn có hàng trăm file.
+        List<SyntaxFile> java = pending.parallelStream()
+                .map(j -> new SyntaxFile(j.change(), j.fc(), j.language(), repo.read(j.change().oldBlob()),
+                        repo.read(j.change().newBlob())))
+                .toList();
 
         // Refactoring: chỉ đưa file Java đã đổi vào RefactoringMiner.
         RefactoringDetector.Result found = RefactoringDetector.Result.NONE;
@@ -172,26 +197,76 @@ final class CommitScorer {
                 if (j.change().newPath() != null) after.put(j.change().newPath(), j.after());
             }
             long t0 = System.nanoTime();
-            found = refactorings.detect(before, after);
-            refactoringNanos += System.nanoTime() - t0;
-            if (found.error() != null) {
-                reasons.add("RefactoringMiner lỗi, bỏ qua bước nhận diện refactoring: " + found.error());
-            }
+            found = refactorings.get().detect(before, after);
+            refactoringNanos.addAndGet(System.nanoTime() - t0);
         }
         Renames renames = found.renames();
 
-        // Diff cây cú pháp từng file (Java, JavaScript, TypeScript, CSS).
-        Map<SyntaxFile, FileDiff> diffs = new LinkedHashMap<>();
-        Set<Long> removedHere = new HashSet<>();
-        for (SyntaxFile j : java) {
-            FileDiff d = j.java()
-                    ? differ.diff(j.before(), j.after(), j.test(), renames)
-                    : scriptDiffer.diff(j.language(), j.before(), j.after(), j.test());
-            diffs.put(j, d);
-            d.removedMethods().forEach(m -> removedHere.add(m.hash()));
+        // Diff cây cú pháp từng file (Java, JavaScript, TypeScript, CSS), song song theo file.
+        List<Diffed> diffs = java.parallelStream()
+                .map(j -> new Diffed(j.change(), j.fc(), j.java()
+                        ? differ.diff(j.before(), j.after(), j.test(), renames)
+                        : scriptDiffer.diff(j.language(), j.before(), j.after(), j.test())))
+                .toList();
+
+        // Kích thước của bản mới nếu viết từ đầu, cho trần viết lại liên tục ở finish. finish chạy tuần tự, nên tính
+        // sẵn ở đây những kích thước gần như chắc chắn cần: file mới (chính là diff vừa làm) và file mà riêng commit này
+        // đã được nhiều điểm hơn ngưỡng của capChurn. Trường hợp cộng dồn qua nhiều commit để finish tính khi cần.
+        Map<String, Double> sizes = new java.util.concurrent.ConcurrentHashMap<>();
+        IntStream.range(0, java.size()).parallel().forEach(k -> {
+            SyntaxFile j = java.get(k);
+            FileChange f = j.change();
+            FileDiff d = diffs.get(k).diff();
+            if (f.newBlob() == null || !j.fc().kind().isCode() || d.parseFailed()) {
+                return;
+            }
+            FileDiff full;
+            if (f.type() == FileChange.Type.ADD) {
+                full = d;
+            } else {
+                double points = withDeleted(points(d.counts(), j.test()), points(d.deletedCounts(), j.test())).total();
+                long lines = j.after().lines().filter(l -> !l.isBlank()).count();
+                if (points <= cheapPointsPerLine(f.path()) * lines) {
+                    return;
+                }
+                full = j.java() ? differ.diff("", j.after(), j.test(), Renames.NONE)
+                        : scriptDiffer.diff(j.language(), "", j.after(), j.test());
+            }
+            if (!full.parseFailed()) {
+                sizes.put(sizeKey(f), sizeOf(full));
+            }
+        });
+        return new Prepared(c, done, diffs, found, movedAway, movedIn, sizes);
+    }
+
+    /** Chấm cả commit một lần, như {@link #prepare} rồi {@link #finish}. */
+    Scored score(CommitInfo c, String memberId) {
+        return finish(prepare(c), memberId);
+    }
+
+    /**
+     * Phần chấm điểm phụ thuộc các commit trước: hàm trùng thân với hàm đã có, trần viết lại liên tục, xóa file người
+     * khác vừa thêm. Phải được gọi theo thứ tự thời gian.
+     *
+     * @param memberId người được tính commit, để áp trần viết lại liên tục theo từng người
+     */
+    Scored finish(Prepared p, String memberId) {
+        CommitInfo c = p.commit();
+        List<String> reasons = new ArrayList<>();
+        Map<FileChange, FileReport> done = new LinkedHashMap<>(p.done());
+        RefactoringDetector.Result found = p.found();
+        if (found.error() != null) {
+            reasons.add("RefactoringMiner lỗi, bỏ qua bước nhận diện refactoring: " + found.error());
         }
+        Map<Diffed, FileDiff> diffs = new LinkedHashMap<>();
+        Set<Long> removedHere = new HashSet<>();
         Set<Long> addedHere = new HashSet<>();
-        diffs.values().forEach(d -> d.addedMethods().forEach(m -> addedHere.add(m.hash())));
+        for (Diffed d : p.diffs()) {
+            diffs.put(d, d.diff());
+            d.diff().removedMethods().forEach(m -> removedHere.add(m.hash()));
+            d.diff().addedMethods().forEach(m -> addedHere.add(m.hash()));
+        }
+        p.sizes().forEach(sizeCache::putIfAbsent);
 
         // Method chỉ chuyển chỗ trong commit, và method chép lại thân của method đã có.
         Set<String> movedNames = new LinkedHashSet<>();
@@ -237,6 +312,8 @@ final class CommitScorer {
             reasons.add(found.creditable() + " refactoring đổi tên/di chuyển được tính " + fmt(credit)
                     + " điểm; các chỗ sửa chỉ do đổi tên không tính thêm");
         }
+        List<String> movedIn = p.movedIn();
+        List<String> movedAway = p.movedAway();
         if (!movedIn.isEmpty()) {
             reasons.add("File chuyển từ chỗ khác, chỉ tính phần khác với bản cũ: " + String.join(", ", movedIn));
         }
@@ -331,7 +408,7 @@ final class CommitScorer {
                 continue;
             }
             double allowed = points;
-            if (s.credited + points > (stylesheet(f.path()) ? CHEAP_STYLE_POINTS_PER_LINE : CHEAP_POINTS_PER_LINE) * s.maxLines) {
+            if (s.credited + points > cheapPointsPerLine(f.path()) * s.maxLines) {
                 allowed = Math.max(0, Math.min(points, sizePoints(s.largest) - s.credited));
             }
             if (allowed < points - 1e-9) {
@@ -348,7 +425,7 @@ final class CommitScorer {
 
     /** Điểm của file {@code f} (bản sau khi đổi) nếu viết nó từ đầu. */
     private double sizePoints(FileChange f) {
-        return sizeCache.computeIfAbsent(f.newBlob() + '\0' + f.path(), k -> {
+        return sizeCache.computeIfAbsent(sizeKey(f), k -> {
             FileChange add = new FileChange(FileChange.Type.ADD, null, f.path(), null, f.newBlob(), 0, 0, false);
             FileClassifier.FileClass fc = classify(add);
             boolean isJava = fc.kind() == FileKind.JAVA || fc.kind() == FileKind.JAVA_TEST;
@@ -359,15 +436,28 @@ final class CommitScorer {
                 boolean test = fc.kind().isTest();
                 FileDiff d = isJava ? differ.diff("", text, test, Renames.NONE) : scriptDiffer.diff(language, "", text, test);
                 if (!d.parseFailed()) {
-                    double total = 0;
-                    for (var u : d.counts().entrySet()) {
-                        total += weights.of(u.getKey()) * u.getValue();
-                    }
-                    return total;
+                    return sizeOf(d);
                 }
             }
             return scoreByLines(add, fc, false).contribution().total();
         });
+    }
+
+    private static double cheapPointsPerLine(String path) {
+        return stylesheet(path) ? CHEAP_STYLE_POINTS_PER_LINE : CHEAP_POINTS_PER_LINE;
+    }
+
+    private static String sizeKey(FileChange f) {
+        return f.newBlob() + '\0' + f.path();
+    }
+
+    /** Điểm của một diff từ chỗ trống (file viết từ đầu). */
+    private double sizeOf(FileDiff d) {
+        double total = 0;
+        for (var u : d.counts().entrySet()) {
+            total += weights.of(u.getKey()) * u.getValue();
+        }
+        return total;
     }
 
     private FileClassifier.FileClass classify(FileChange f) {
@@ -378,7 +468,7 @@ final class CommitScorer {
         return fc;
     }
 
-    private FileReport scoreSyntax(SyntaxFile j, FileDiff d) {
+    private FileReport scoreSyntax(Diffed j, FileDiff d) {
         if (d.parseFailed()) {
             return scoreByLines(j.change(), j.fc(), true);
         }

@@ -39,7 +39,7 @@ class BaselinesTest {
             assertTrue(r.member("binh@x.vn").isEmpty());
             assertTrue(r.notes().stream().anyMatch(n -> n.contains("đang ở nhánh feature/x")), r.notes().toString());
             assertTrue(stages.contains("Chấm điểm từng commit:1"), stages.toString());
-            assertTrue(r.timings().containsKey("Chấm điểm (AST)"), r.timings().toString());
+            assertTrue(r.timings().containsKey("Chấm điểm"), r.timings().toString());
 
             AnalysisReport feature = new Analyzer(AnalysisOptions.defaults().withBlame(false).withBranch("feature/x")).analyze(dir);
             assertEquals(2, feature.commits().size());

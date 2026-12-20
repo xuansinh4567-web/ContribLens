@@ -111,7 +111,7 @@ final class SyntaxTrees {
     private static Tree convert(TSNode rootNode, SyntaxLanguage.Grammar g, byte[] utf8, Changes changes) {
         TreeContext ctx = new TreeContext();
         String rootType = g.names()[NodeAccess.symbol(rootNode)];
-        Tree root = ctx.createTree(TypeSet.type(rootType), Tree.NO_LABEL);
+        Tree root = ctx.createTree(type(rootType), Tree.NO_LABEL);
         root.setPos(0);
         root.setLength(utf8.length);
         ctx.setRoot(root);
@@ -235,10 +235,26 @@ final class SyntaxTrees {
     }
 
     private static Tree add(TreeContext ctx, Tree parent, String type, String label, int start, int end) {
-        Tree t = ctx.createTree(TypeSet.type(type), label);
+        Tree t = ctx.createTree(type(type), label);
         t.setPos(start);
         t.setLength(end - start);
         parent.addChild(t);
+        return t;
+    }
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, com.github.gumtreediff.tree.Type> TYPES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Như {@link TypeSet#type}, nhưng không khóa: hàm đó có {@code synchronized} và được gọi cho mọi nút, nên các luồng
+     * dựng cây song song sẽ phải chờ nhau.
+     */
+    private static com.github.gumtreediff.tree.Type type(String name) {
+        com.github.gumtreediff.tree.Type t = TYPES.get(name);
+        if (t == null) {
+            t = TypeSet.type(name);
+            TYPES.putIfAbsent(name, t);
+        }
         return t;
     }
 
