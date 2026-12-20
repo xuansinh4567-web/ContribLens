@@ -184,6 +184,8 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 
 **Xong khi:** commit "đổi theme" của SWP391 chỉ còn dưới 20% điểm cũ, và chiều "Giao diện" hiện đúng người làm.
 
+**Kết quả (20/12/2026):** commit đổi theme còn 149,5 điểm Khối lượng (8% điểm cũ), 332,5 điểm chuyển sang cột Giao diện. Thẻ JSX (MARKUP) cũng sang Giao diện. Trên petclinic, người chủ yếu commit CSS giảm mạnh ở Khối lượng vì CSS giờ tính theo khai báo × 0,1.
+
 ### A4. Dữ liệu không phải code
 
 - Thêm `FileKind.DATA` với lý do rõ ràng:
@@ -194,12 +196,16 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 
 **Xong khi:** SQL seed và `messages.js` của SWP391 hiện là DATA; tổng điểm DATA dưới 3% tổng.
 
+**Kết quả:** SQL từ 3.152 điểm còn 575 điểm code (định nghĩa bảng) và 232 điểm dữ liệu; `messages.js` là DATA; dữ liệu chiếm 1,1% tổng điểm. Thêm luật file seed: trong file tên có seed/data/demo…, mọi câu lệnh trừ CREATE/ALTER/DROP là dữ liệu. Dòng chỉ có comment trong SQL không tính.
+
 ### A5. Sửa nhãn lý do loại file
 
 - Tách `MINIFIED` thành hai lý do: `MINIFIED` (JS/CSS có dòng dài và ít xuống dòng) và `DATA_DUMP` (SQL/CSV/JSON có dòng dài).
 - Kiểm tra lại `transactions.css` và `audit.css` đã bị gắn MINIFIED: nếu là CSS thật thì sửa ngưỡng.
 
 **Xong khi:** `database_init.sql` hiện "dump dữ liệu"; không còn file CSS viết tay bị gắn MINIFIED.
+
+**Kết quả:** đạt. `transactions.css` và `audit.css` là CSS nhóm tự viết gọn trên một dòng; CSS chỉ bị coi là file nén từ 20.000 ký tự.
 
 ### A6. Di chuyển file mà git không nhận ra, và viết lại liên tục
 
@@ -208,6 +214,8 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 - Chọn cách đơn giản trước, ghi rõ giới hạn.
 
 **Xong khi:** 30 cặp xóa/thêm của SWP391 được nhận là di chuyển (kiểm tra tay 10 cặp); file modal được 2.336 điểm giảm xuống ngang kích thước thật của file.
+
+**Kết quả:** đo lại chỉ thấy 8 cặp giống trên 70% mà git không nhận ra, cả 8 đều là di chuyển thật (đã xem tay); con số 30 ở lần đánh giá đầu dùng tiêu chí khác, chưa đối chiếu lại. Trong cùng commit, git và phát hiện hàm di chuyển đã bắt phần lớn. File modal nhiều điểm nhất giảm từ 1.075 xuống 699 (2 cửa sổ 14 ngày, mỗi cửa sổ tối đa bằng kích thước file). Chưa xử lý: tách component ra file mới trong cùng commit khi file gốc vẫn còn (commit `8c51859`), vì hàm bị sửa khi tách nên không khớp băm.
 
 ### A7. Điểm cho việc xóa code
 
@@ -905,13 +913,13 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [ ] Gắn tag `v0.1.1`
 
 **Giai đoạn A** (`v0.2-core`)
-- [ ] A1 Chọn nhánh, tiến độ, thời gian từng bước
-- [ ] A2 Spike phân tích cú pháp JS/TS (chốt phương án)
-- [ ] A2 Diff cú pháp JS/TS/JSX và phân loại đơn vị
-- [ ] A3 Thay đổi giao diện thuần
-- [ ] A4 Dữ liệu mẫu (SQL seed, file dịch, literal lớn)
-- [ ] A5 Sửa nhãn MINIFIED / DATA_DUMP
-- [ ] A6 Di chuyển file và viết lại liên tục
+- [x] A1 Chọn nhánh, tiến độ, thời gian từng bước
+- [x] A2 Spike phân tích cú pháp JS/TS (chốt phương án)
+- [x] A2 Diff cú pháp JS/TS/JSX và phân loại đơn vị
+- [x] A3 Thay đổi giao diện thuần
+- [x] A4 Dữ liệu mẫu (SQL seed, file dịch, literal lớn)
+- [x] A5 Sửa nhãn MINIFIED / DATA_DUMP
+- [x] A6 Di chuyển file và viết lại liên tục
 - [ ] A7 Trọng số xóa code
 - [ ] A8 Hiệu năng (blame song song, cache)
 - [ ] A9 Công giải quyết conflict
