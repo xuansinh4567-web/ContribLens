@@ -1,0 +1,56 @@
+# Trợ lý AI và dấu vết chúng tự để lại trong repo. Thêm trợ lý mới bằng cách thêm dòng vào file này,
+# không cần sửa code (cần build lại jar).
+#
+# Mỗi dòng: loại | tên trợ lý | mẫu
+#   identity     biểu thức chính quy (Java), tìm trong tên và email của tác giả hoặc người trong Co-authored-by.
+#                Khớp thì danh tính đó là trợ lý AI, không phải thành viên.
+#   author-name  biểu thức chính quy, tìm trong tên tác giả: commit của người thật làm qua công cụ AI.
+#   message      biểu thức chính quy, tìm trong commit message (vd. dòng "Generated with ...").
+#   config-file  tên file cấu hình của trợ lý, ở thư mục bất kỳ; * thay cho chuỗi bất kỳ.
+#   config-dir   tên thư mục cấu hình của trợ lý, ở thư mục bất kỳ; * thay cho chuỗi bất kỳ.
+# Mọi so khớp không phân biệt hoa thường. Dòng trống và dòng bắt đầu bằng # bị bỏ qua.
+# Mẫu identity cần chặt: "claude" phải là một từ để tên người như "Claudia" không bị nhận nhầm.
+
+identity     | Claude          | \bclaude\b|@anthropic\.com$
+identity     | GitHub Copilot  | copilot
+identity     | Cursor          | cursoragent@cursor\.com|^cursor agent$
+identity     | Devin           | devin-ai-integration
+identity     | OpenAI Codex    | \bcodex\b|@openai\.com$|chatgpt
+identity     | Gemini          | \bgemini\b|gemini-code-assist
+identity     | Amazon Q        | amazon-q-developer|\bamazon q\b
+identity     | Jules           | google-labs-jules
+
+author-name  | Aider           | \(aider\)\s*$
+
+message      | Claude          | generated (?:with|by|using) \[?claude
+message      | GitHub Copilot  | generated (?:with|by|using) \[?copilot
+message      | Cursor          | generated (?:with|by|using) \[?cursor
+message      | OpenAI Codex    | generated (?:with|by|using) \[?(?:codex|chatgpt)
+message      | Gemini          | generated (?:with|by|using) \[?gemini
+message      | Aider           | generated (?:with|by|using) \[?aider
+message      | Devin           | generated (?:with|by|using) \[?devin
+message      | Windsurf        | generated (?:with|by|using) \[?windsurf
+message      | Jules           | generated (?:with|by|using) \[?jules
+
+config-file  | Claude          | CLAUDE.md
+config-file  | Claude          | .mcp.json
+config-dir   | Claude          | .claude
+config-file  | Nhiều trợ lý    | AGENTS.md
+config-dir   | Nhiều trợ lý    | .agents
+config-file  | Gemini          | GEMINI.md
+config-dir   | Gemini          | .gemini
+config-file  | GitHub Copilot  | copilot-instructions.md
+config-file  | GitHub Copilot  | *.instructions.md
+config-file  | Cursor          | .cursorrules
+config-dir   | Cursor          | .cursor
+config-file  | Windsurf        | .windsurfrules
+config-dir   | Windsurf        | .windsurf
+config-dir   | OpenAI Codex    | .codex
+config-file  | Aider           | .aider*
+config-dir   | Aider           | .aider*
+config-file  | Cline           | .clinerules
+config-dir   | Cline           | .clinerules
+config-dir   | Roo Code        | .roo
+config-dir   | Kiro            | .kiro
+config-dir   | Junie           | .junie
+config-dir   | Continue        | .continue

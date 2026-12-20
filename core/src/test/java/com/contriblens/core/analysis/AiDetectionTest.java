@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -68,8 +69,44 @@ class AiDetectionTest {
             List<MemberSummary> s = MemberSummary.of(r);
             MemberSummary anSummary = s.stream().filter(x -> x.id().equals("an@x.vn")).findFirst().orElseThrow();
             assertEquals(100.0, anSummary.aiAssistedPct(), 1e-9);
-            assertTrue(r.notes().stream().anyMatch(n -> n.contains("CLAUDE.md") && n.contains("Binh")), r.notes().toString());
+            assertEquals(1, r.aiConfig().size());
+            AiConfig claudeMd = r.aiConfig().get(0);
+            assertEquals("CLAUDE.md", claudeMd.path());
+            assertEquals("Claude", claudeMd.agent());
+            assertEquals("binh@x.vn", claudeMd.events().get(0).memberId());
         }
+    }
+
+    @Test
+    void configFilesListEveryTimeTheyAppearOrDisappear() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write("a.txt", "a\n").commit("An", "an@x.vn", "init");
+            t.write("CLAUDE.md", "# Quy ước\n").commit("An", "an@x.vn", "add claude");
+            t.delete("CLAUDE.md").commit("Binh", "binh@x.vn", "remove claude");
+            t.write("CLAUDE.md", "# Quy ước mới\n").commit("Chi", "chi@x.vn", "claude again");
+            t.write("CLAUDE.md", "# Quy ước mới hơn\n").commit("Binh", "binh@x.vn", "edit claude");
+            t.write(".cursor/rules/a.mdc", "a\n").commit("An", "an@x.vn", "cursor a");
+            t.write(".cursor/rules/b.mdc", "b\n").commit("Binh", "binh@x.vn", "cursor b");
+            t.delete(".cursor/rules/a.mdc").commit("Binh", "binh@x.vn", "drop a");
+            t.delete(".cursor/rules/b.mdc").commit("Chi", "chi@x.vn", "drop b");
+            AnalysisReport r = new Analyzer(options).analyze(dir);
+
+            assertEquals(List.of("CLAUDE.md", ".cursor/"), r.aiConfig().stream().map(AiConfig::path).toList());
+            AiConfig claudeMd = r.aiConfig().get(0);
+            assertTrue(claudeMd.atHead());
+            assertEquals(List.of("+an@x.vn", "-binh@x.vn", "+chi@x.vn"), events(claudeMd), "sửa file không phải sự kiện");
+            assertEquals(Map.of("binh@x.vn", 1), claudeMd.changedBy());
+            AiConfig cursor = r.aiConfig().get(1);
+            assertEquals("Cursor", cursor.agent());
+            assertFalse(cursor.atHead());
+            assertEquals(List.of("+an@x.vn", "-chi@x.vn"), events(cursor),
+                    "thư mục chỉ xuất hiện khi có file đầu tiên và biến mất khi xóa file cuối cùng");
+            assertEquals(Map.of("binh@x.vn", 2), cursor.changedBy(), "thêm b, xóa a khi thư mục vẫn còn");
+        }
+    }
+
+    private static List<String> events(AiConfig cfg) {
+        return cfg.events().stream().map(e -> (e.added() ? "+" : "-") + e.memberId()).toList();
     }
 
     @Test
@@ -89,8 +126,9 @@ class AiDetectionTest {
         try (TestRepo t = TestRepo.init(dir)) {
             t.write("a.txt", "a\n").commit("An", "an@x.vn", "init");
             AnalysisReport r = new Analyzer(options).analyze(dir);
-            assertTrue(r.notes().stream().anyMatch(n -> n.contains("không chứng minh")), r.notes().toString());
-            assertFalse(r.notes().stream().anyMatch(n -> n.contains("file cấu hình")));
+            assertTrue(r.aiConfig().isEmpty());
+            assertTrue(r.commits().stream().allMatch(c -> c.aiAgents().isEmpty()));
+            assertFalse(r.notes().stream().anyMatch(n -> n.contains("AI")), "dấu vết AI có mục riêng, không nằm trong ghi chú");
         }
     }
 }

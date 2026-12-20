@@ -65,6 +65,8 @@ class MainTest {
         assertTrue(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
         assertTrue(html.contains("Tom &amp; &quot;Jerry&quot;"), "tên tác giả phải được escape");
         assertTrue(html.contains("file lock của trình quản lý thư viện"));
+        assertTrue(html.contains("<h2 id=\"ai\">Dấu vết trợ lý AI</h2>") && html.contains("Không commit nào có dấu vết trợ lý AI"));
+        assertTrue(out.toString(StandardCharsets.UTF_8).contains("* Không commit nào có dấu vết trợ lý AI."));
 
         JsonNode json = JsonReport.MAPPER.readTree(report.resolve("report.json").toFile());
         assertEquals("contriblens", json.get("tool").asText());

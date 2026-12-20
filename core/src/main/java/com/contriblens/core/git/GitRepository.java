@@ -218,11 +218,13 @@ public final class GitRepository implements AutoCloseable {
                 if (!sides.stream().allMatch(side -> side.containsKey(path))) {
                     continue;
                 }
-                TreeWalk tw = TreeWalk.forPath(repo, path, c.getTree());
-                if (tw == null) {
-                    continue;
+                String newBlob;
+                try (TreeWalk tw = TreeWalk.forPath(repo, path, c.getTree())) {
+                    if (tw == null) {
+                        continue;
+                    }
+                    newBlob = tw.getObjectId(0).name();
                 }
-                String newBlob = tw.getObjectId(0).name();
                 byte[] content = bytes(newBlob);
                 if (isBinary(content)) {
                     continue;
@@ -521,6 +523,17 @@ public final class GitRepository implements AutoCloseable {
             }
         }
         return files;
+    }
+
+    /** {@code true} nếu commit {@code commit} có file hay thư mục {@code path} (không có dấu / ở cuối). */
+    public boolean exists(String commit, String path) {
+        try (RevWalk walk = new RevWalk(repo)) {
+            try (TreeWalk tw = TreeWalk.forPath(repo, path, walk.parseCommit(ObjectId.fromString(commit)).getTree())) {
+                return tw != null;
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Nội dung UTF-8 của một blob; chuỗi rỗng nếu {@code blobId} là {@code null}. */

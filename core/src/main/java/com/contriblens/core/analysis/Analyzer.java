@@ -73,7 +73,7 @@ public final class Analyzer {
                     options.refactorings() ? RefactoringDetector::new : null, FileMoves.find(history, repo, classifier),
                     cache);
             List<CommitReport> commits = new ArrayList<>();
-            Map<String, String> aiConfig = new java.util.LinkedHashMap<>(); // gốc cấu hình AI → ai thêm, khi nào
+            AiConfigHistory aiConfig = new AiConfigHistory(repo);
             progress.start("Chấm điểm từng commit", history.size());
             // ForkJoinPool: trong một commit, các file được diff song song trên cùng nhóm luồng (parallelStream), và luồng
             // đang chờ việc con thì làm hộ việc khác thay vì đứng yên.
@@ -100,13 +100,7 @@ public final class Analyzer {
                 commits.add(new CommitReport(c.sha(), author.id(), coAuthors, c.authoredAt(), c.subject(),
                         c.isMerge(), options.inWindow(c.authoredAt()), scored.files(), scored.contribution(),
                         scored.reasons(), scored.refactorings(), agents));
-                for (var change : c.changes()) {
-                    if (change.newPath() != null) {
-                        AiAgents.configRoot(change.newPath()).ifPresent(root -> aiConfig.putIfAbsent(root,
-                                author.displayName() + " ngày " + java.time.LocalDate.ofInstant(c.authoredAt(),
-                                        java.time.ZoneId.systemDefault()) + " (commit " + c.shortSha() + ")"));
-                    }
-                }
+                aiConfig.add(c, author.id());
             }
             } finally {
                 pool.shutdownNow();
@@ -119,16 +113,6 @@ public final class Analyzer {
             }
             progress.finish(scoring);
             t = System.nanoTime();
-            boolean anyAi = commits.stream().anyMatch(c -> !c.aiAgents().isEmpty());
-            if (!aiConfig.isEmpty()) {
-                notes.add("Repo có file cấu hình trợ lý AI, dấu hiệu nhóm có dùng AI khi viết code: "
-                        + aiConfig.entrySet().stream().map(e -> e.getKey() + " (thêm bởi " + e.getValue() + ")")
-                        .collect(java.util.stream.Collectors.joining("; ")) + ".");
-            }
-            if (!anyAi) {
-                notes.add("Không commit nào có dấu vết trợ lý AI (tác giả, Co-authored-by hay dòng \"Generated with\"). "
-                        + "Điều này không chứng minh nhóm không dùng AI: dấu vết chỉ có khi công cụ AI tự ghi và không bị xóa.");
-            }
             Reverts.apply(commits, history);
 
             Map<String, long[]> baseline = new HashMap<>(); // commits, lines, blame lines
@@ -213,7 +197,7 @@ public final class Analyzer {
             }
             return new AnalysisReport(AnalysisReport.ALGORITHM_VERSION, options.weights(), repoDir.toAbsolutePath().normalize().toString(),
                     target.commit(), Instant.now(), options.since(), options.until(), blameAvailable,
-                    members, commits, notes, target.name(), timings);
+                    members, commits, notes, target.name(), timings, aiConfig.result(target.commit()));
         }
     }
 

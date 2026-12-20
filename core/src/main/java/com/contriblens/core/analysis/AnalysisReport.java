@@ -10,12 +10,13 @@ import java.util.function.ToDoubleFunction;
  * thì luôn cho cùng kết quả (trừ {@link #analyzedAt()} và {@link #timings()}).
  *
  * <p>{@code head} là commit ở đầu nhánh được phân tích ({@code branch}), không nhất thiết là HEAD của thư mục làm việc.
- * {@code timings} là số giây của từng bước, theo thứ tự chạy.
+ * {@code timings} là số giây của từng bước, theo thứ tự chạy. {@code aiConfig} là các file cấu hình trợ lý AI từng có
+ * trong lịch sử, kèm mọi lần thêm và xóa.
  */
 public record AnalysisReport(String algorithmVersion, Weights weights, String repository, String head, Instant analyzedAt,
                              Instant since, Instant until, boolean blameAvailable,
                              List<MemberReport> members, List<CommitReport> commits, List<String> notes,
-                             String branch, java.util.Map<String, Double> timings) {
+                             String branch, java.util.Map<String, Double> timings, List<AiConfig> aiConfig) {
 
     /**
      * Phiên bản cách tính điểm, tăng mỗi khi điểm của cùng một repo có thể đổi. 0.2.0: diff cú pháp JS/TS/CSS,

@@ -1,5 +1,6 @@
 package com.contriblens.cli;
 
+import com.contriblens.core.analysis.AiConfig;
 import com.contriblens.core.analysis.AnalysisReport;
 import com.contriblens.core.analysis.CommitReport;
 import com.contriblens.core.analysis.Contribution;
@@ -88,6 +89,7 @@ final class HtmlReport {
                 .append("Công việc không nằm trong git (thiết kế, họp, quản lý) không được đo ở đây.</div>\n");
 
         renderTable(h, r, summary);
+        renderAi(h, r);
         renderNotes(h, r);
         renderMembers(h, r, summary);
         renderIgnored(h, r);
@@ -134,6 +136,60 @@ final class HtmlReport {
                 <dt>Có AI</dt><dd>Phần điểm của chính người đó đến từ commit có dấu vết trợ lý AI: AI đứng tên tác giả hay Co-authored-by, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. 0% chỉ có nghĩa là không thấy dấu vết: dấu vết bị tắt hay bị xóa thì không ai biết được.</dd>
                 </dl>
                 """);
+    }
+
+    private static void renderAi(StringBuilder h, AnalysisReport r) {
+        h.append("<h2 id=\"ai\">Dấu vết trợ lý AI</h2>\n")
+                .append("<p class=\"small\">Dấu vết là thứ công cụ AI tự ghi vào repo: AI đứng tên tác giả hay Co-authored-by, ")
+                .append("dòng \"Generated with …\" trong commit message, và file cấu hình của trợ lý (CLAUDE.md, .cursor/, .agents/…). ")
+                .append("Không thấy dấu vết không chứng minh nhóm không dùng AI: dấu vết có thể bị tắt hay bị xóa.</p>\n");
+
+        Map<String, Map<String, Integer>> byAgent = new TreeMap<>();
+        for (CommitReport c : r.commits()) {
+            if (c.inWindow()) {
+                for (String agent : c.aiAgents()) {
+                    byAgent.computeIfAbsent(agent, k -> new java.util.LinkedHashMap<>()).merge(c.memberId(), 1, Integer::sum);
+                }
+            }
+        }
+        if (byAgent.isEmpty()) {
+            h.append("<p>Không commit nào có dấu vết trợ lý AI.</p>\n");
+        } else {
+            h.append("<table>\n<thead><tr><th>Trợ lý</th><th class=\"num\">Commit</th><th>Người commit</th></tr></thead>\n<tbody>\n");
+            for (var e : byAgent.entrySet()) {
+                int total = e.getValue().values().stream().mapToInt(Integer::intValue).sum();
+                h.append("<tr><td>").append(esc(e.getKey())).append("</td><td class=\"num\">").append(total).append("</td><td>")
+                        .append(e.getValue().entrySet().stream()
+                                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                                .map(m -> esc(name(r, m.getKey())) + " (" + m.getValue() + ")")
+                                .collect(Collectors.joining(", ")))
+                        .append("</td></tr>\n");
+            }
+            h.append("</tbody>\n</table>\n");
+        }
+
+        if (r.aiConfig().isEmpty()) {
+            h.append("<p>Repo chưa từng có file cấu hình trợ lý AI.</p>\n");
+            return;
+        }
+        h.append("<p>File cấu hình trợ lý AI là dấu hiệu nhóm có dùng AI khi viết code, nhưng không cho biết code nào do AI viết. ")
+                .append("Mỗi lần file xuất hiện hay biến mất đều được liệt kê.</p>\n")
+                .append("<table>\n<thead><tr><th>File cấu hình</th><th>Trợ lý</th><th>Thêm và xóa</th><th>Sửa bên trong (commit)</th><th>Bản cuối</th></tr></thead>\n<tbody>\n");
+        for (AiConfig cfg : r.aiConfig()) {
+            h.append("<tr><td><code>").append(esc(cfg.path())).append("</code></td><td>").append(esc(cfg.agent())).append("</td><td>")
+                    .append(cfg.events().stream()
+                            .map(e -> (e.added() ? "thêm " : "xóa ") + DAY.format(e.at()) + " bởi " + esc(name(r, e.memberId()))
+                                    + " (<code>" + esc(e.sha().substring(0, 7)) + "</code>)")
+                            .collect(Collectors.joining("<br>")))
+                    .append("</td><td>").append(cfg.changedBy().entrySet().stream()
+                            .map(e -> esc(name(r, e.getKey())) + " (" + e.getValue() + ")").collect(Collectors.joining(", ")))
+                    .append("</td><td>").append(cfg.atHead() ? "còn" : "đã xóa").append("</td></tr>\n");
+        }
+        h.append("</tbody>\n</table>\n");
+    }
+
+    private static String name(AnalysisReport r, String memberId) {
+        return r.member(memberId).map(m -> m.member().displayName()).orElse(memberId);
     }
 
     private static void renderNotes(StringBuilder h, AnalysisReport r) {

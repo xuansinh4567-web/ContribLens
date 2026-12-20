@@ -126,10 +126,21 @@ public final class Main {
             out.println("(Không chạy git blame: cột Blame và Sống sót bằng 0.)");
         }
         out.println("(Có AI: phần điểm của người đó đến từ commit có dấu vết trợ lý AI. 0% không có nghĩa là không dùng AI.)");
-        for (String note : r.notes()) {
-            if (note.contains("trợ lý AI")) {
-                out.println("* " + note);
-            }
+        java.util.Map<String, Long> agents = r.commits().stream().filter(c -> c.inWindow())
+                .flatMap(c -> c.aiAgents().stream())
+                .collect(java.util.stream.Collectors.groupingBy(a -> a, java.util.TreeMap::new, java.util.stream.Collectors.counting()));
+        out.println(agents.isEmpty() ? "* Không commit nào có dấu vết trợ lý AI."
+                : "* Commit có dấu vết trợ lý AI: " + agents.entrySet().stream()
+                        .map(e -> e.getKey() + " " + e.getValue() + " commit").collect(java.util.stream.Collectors.joining(", ")) + ".");
+        for (var cfg : r.aiConfig()) {
+            out.println("* File cấu hình AI " + cfg.path() + " (" + cfg.agent() + "): " + cfg.events().stream()
+                    .map(e -> (e.added() ? "thêm " : "xóa ") + java.time.LocalDate.ofInstant(e.at(), java.time.ZoneId.systemDefault())
+                            + " bởi " + r.member(e.memberId()).map(m -> m.member().displayName()).orElse(e.memberId())
+                            + " (" + e.sha().substring(0, 7) + ")")
+                    .collect(java.util.stream.Collectors.joining(", "))
+                    + (cfg.changedBy().isEmpty() ? "" : "; sửa bên trong "
+                            + cfg.changedBy().values().stream().mapToInt(Integer::intValue).sum() + " commit")
+                    + (cfg.atHead() ? "; còn ở bản cuối." : "; đã bị xóa."));
         }
     }
 
