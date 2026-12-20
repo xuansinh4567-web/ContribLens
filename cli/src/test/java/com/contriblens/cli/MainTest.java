@@ -1,5 +1,6 @@
 package com.contriblens.cli;
 
+import com.contriblens.core.analysis.AnalysisReport;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.PersonIdent;
@@ -68,7 +69,7 @@ class MainTest {
         JsonNode json = JsonReport.MAPPER.readTree(report.resolve("report.json").toFile());
         assertEquals("contriblens", json.get("tool").asText());
         assertEquals(2, json.get("summary").size());
-        assertEquals("0.1.0", json.get("report").get("algorithmVersion").asText());
+        assertEquals(AnalysisReport.ALGORITHM_VERSION, json.get("report").get("algorithmVersion").asText());
         assertTrue(json.get("report").get("commits").get(0).get("authoredAt").asText().startsWith("2026-10-01T00:00"));
         assertEquals(0.5 + 0.5 + 1 + 1, json.get("report").get("commits").get(0).get("contribution").get("volume").asDouble(), 1e-9);
     }

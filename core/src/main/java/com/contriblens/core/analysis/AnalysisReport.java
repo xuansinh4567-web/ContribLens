@@ -17,7 +17,11 @@ public record AnalysisReport(String algorithmVersion, Weights weights, String re
                              List<MemberReport> members, List<CommitReport> commits, List<String> notes,
                              String branch, java.util.Map<String, Double> timings) {
 
-    public static final String ALGORITHM_VERSION = "0.1.0";
+    /**
+     * Phiên bản cách tính điểm, tăng mỗi khi điểm của cùng một repo có thể đổi. 0.2.0: diff cú pháp JS/TS/CSS,
+     * chiều Giao diện, dữ liệu (file dịch, SQL INSERT), dump dữ liệu, di chuyển file, trần viết lại liên tục.
+     */
+    public static final String ALGORITHM_VERSION = "0.2.0";
 
     public Optional<MemberReport> member(String id) {
         return members.stream().filter(m -> m.id().equals(id)).findFirst();
