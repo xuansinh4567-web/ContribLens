@@ -226,15 +226,15 @@ final class HtmlReport {
         }
         long rough = files.stream().filter(FileReport::rough).filter(f -> f.kind() == FileKind.OTHER_CODE || f.kind() == FileKind.OTHER_TEST).count();
         if (rough > 0) {
-            parts.add(rough + " file không phải Java tính theo dòng (phân tích thô)");
+            parts.add(rough + " file chưa có cây cú pháp, tính theo dòng (phân tích thô)");
         }
         long failed = files.stream().filter(FileReport::parseFailed).count();
         if (failed > 0) {
-            parts.add(failed + " file Java không đọc được cú pháp, tính theo dòng");
+            parts.add(failed + " file lỗi cú pháp, tính theo dòng");
         }
         Map<UnitKind, Integer> units = new EnumMap<>(UnitKind.class);
         files.forEach(f -> f.units().forEach((k, v) -> units.merge(k, v, Integer::sum)));
-        for (UnitKind k : List.of(UnitKind.BOILERPLATE, UnitKind.TEST_WITHOUT_ASSERT)) {
+        for (UnitKind k : List.of(UnitKind.BOILERPLATE, UnitKind.TEST_WITHOUT_ASSERT, UnitKind.DATA)) {
             if (units.getOrDefault(k, 0) > 0) {
                 parts.add(units.get(k) + " đơn vị " + k.label() + " tính hệ số thấp");
             }
@@ -282,7 +282,7 @@ final class HtmlReport {
         row(h, "Mỗi refactoring đổi tên hoặc di chuyển (tối đa " + num(w.refactoringCapPerCommit()) + " mỗi commit)", w.refactoring());
         row(h, "Phần tử JSX (thẻ giao diện, chiều Giao diện)", w.markup());
         row(h, "Thuộc tính trình bày JSX (className, style, sx…), khai báo CSS hoặc dòng SCSS/Less (chiều Giao diện)", w.style());
-        row(h, "Giá trị hằng trong object, mảng ngoài hàm (cấu hình, bản dịch, dữ liệu mẫu)", w.data());
+        row(h, "Dữ liệu: giá trị hằng trong object, mảng ngoài hàm; mỗi dòng file dịch, dữ liệu mẫu JSON/CSV/YAML, câu lệnh INSERT trong SQL", w.data());
         row(h, "Mỗi khối Javadoc/JSDoc (chiều Tài liệu)", w.javadoc());
         row(h, "Mỗi dòng code chưa có cây cú pháp (phân tích thô)", w.otherCodeLine());
         row(h, "Mỗi dòng file cấu hình", w.configLine());

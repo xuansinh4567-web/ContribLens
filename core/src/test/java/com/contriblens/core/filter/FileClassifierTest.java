@@ -34,6 +34,23 @@ class FileClassifierTest {
             "frontend/package.json, CONFIG",
             "src/main/resources/application.yml, CONFIG",
             "Dockerfile, CONFIG",
+            "Frontend/src/i18n/messages.js, DATA",
+            "Frontend/src/features/manager/i18n/en.js, DATA",
+            "web/public/locales/vi/common.json, DATA",
+            "web/public/locales/vi.json, DATA",
+            "src/main/resources/messages_vi.properties, DATA",
+            "src/main/resources/i18n/messages.properties, DATA",
+            "app/locale/vi/LC_MESSAGES/app.po, DATA",
+            "Frontend/src/i18n/LanguageContext.jsx, OTHER_CODE",
+            "Frontend/src/i18n/languageStore.js, OTHER_CODE",
+            "Frontend/src/i18n/messages.test.js, OTHER_TEST",
+            "src/test/resources/fixtures/users.json, DATA",
+            "web/src/data/products.csv, DATA",
+            "db/seed-users.yml, DATA",
+            "web/src/data/products.js, OTHER_CODE",
+            ".github/workflows/ci.yml, CONFIG",
+            "web/src/features/messages/api.js, OTHER_CODE",
+            "web/src/i18n/api.js, OTHER_CODE",
     })
     void classifiesByPath(String path, FileKind expected) {
         FileClassifier.FileClass c = classifier.classify(path, false);

@@ -213,18 +213,34 @@ public final class GitRepository implements AutoCloseable {
      * Đổi thụt lề hay xuống dòng vì thế không được tính.
      */
     public int normalizedLinesChanged(String oldBlob, String newBlob) {
+        return normalizedLinesChanged(oldBlob, newBlob, i -> 0, i -> 0, 1)[0];
+    }
+
+    /**
+     * Như {@link #normalizedLinesChanged(String, String)}, nhưng đếm riêng theo loại của từng dòng.
+     *
+     * @param oldClass loại (từ 0 đến {@code classes - 1}) của dòng thứ i (đếm từ 0) ở bản cũ
+     * @param newClass loại của dòng thứ i ở bản mới
+     * @return số dòng thay đổi của mỗi loại
+     */
+    public int[] normalizedLinesChanged(String oldBlob, String newBlob, java.util.function.IntUnaryOperator oldClass,
+                                        java.util.function.IntUnaryOperator newClass, int classes) {
         org.eclipse.jgit.diff.RawText a = rawText(oldBlob);
         org.eclipse.jgit.diff.RawText b = rawText(newBlob);
         org.eclipse.jgit.diff.EditList edits = org.eclipse.jgit.diff.DiffAlgorithm
                 .getAlgorithm(org.eclipse.jgit.diff.DiffAlgorithm.SupportedAlgorithm.HISTOGRAM)
                 .diff(RawTextComparator.WS_IGNORE_ALL, a, b);
-        int count = 0;
+        int[] count = new int[classes];
         for (Edit e : edits) {
             for (int i = e.getBeginA(); i < e.getEndA(); i++) {
-                count += a.getString(i).isBlank() ? 0 : 1;
+                if (!a.getString(i).isBlank()) {
+                    count[oldClass.applyAsInt(i)]++;
+                }
             }
             for (int i = e.getBeginB(); i < e.getEndB(); i++) {
-                count += b.getString(i).isBlank() ? 0 : 1;
+                if (!b.getString(i).isBlank()) {
+                    count[newClass.applyAsInt(i)]++;
+                }
             }
         }
         return count;

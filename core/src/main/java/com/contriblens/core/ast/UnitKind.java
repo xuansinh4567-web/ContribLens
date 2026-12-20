@@ -20,8 +20,11 @@ public enum UnitKind {
     MARKUP("giao diện (thẻ)"),
     /** Chỉ đổi cách trình bày: thuộc tính className, style, sx… của JSX, hoặc khai báo CSS. */
     STYLE("trình bày (style)"),
-    /** Giá trị hằng trong object hay mảng ở ngoài hàm (cấu hình, bản dịch, dữ liệu mẫu). */
-    DATA("dữ liệu hằng"),
+    /**
+     * Dữ liệu, không phải code: giá trị hằng trong object hay mảng ở ngoài hàm, dòng của file dịch hay file
+     * dữ liệu mẫu, dòng thuộc câu lệnh INSERT trong SQL.
+     */
+    DATA("dữ liệu (bản dịch, dữ liệu mẫu)"),
     /** Import hoặc khai báo package. */
     IMPORT("import"),
     /** Javadoc, hoặc JSDoc trong JavaScript/TypeScript. */

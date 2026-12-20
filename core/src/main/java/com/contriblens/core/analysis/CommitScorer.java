@@ -216,18 +216,44 @@ final class CommitScorer {
         if (fc.kind() == FileKind.IGNORED) {
             return FileReport.ignored(f.path(), oldPath(f), fc.kind(), fc.reason(), f.linesAdded(), f.linesDeleted());
         }
-        int lines = repo.normalizedLinesChanged(f.oldBlob(), f.newBlob());
-        Contribution c = fc.kind() == FileKind.OTHER_CODE && stylesheet(f.path())
-                ? new Contribution(0, 0, 0, weights.style() * lines)
-                : switch (fc.kind()) {
-            case JAVA, OTHER_CODE -> new Contribution(weights.otherCodeLine() * lines, 0, 0, 0);
-            case JAVA_TEST, OTHER_TEST -> new Contribution(0, weights.otherCodeLine() * lines, 0, 0);
+        FileKind kind = fc.kind();
+        int lines;
+        int data = 0;
+        if (kind == FileKind.DATA) {
+            lines = 0;
+            data = repo.normalizedLinesChanged(f.oldBlob(), f.newBlob());
+        } else if (kind.isCode() && sql(f.path())) {
+            boolean seed = SqlScript.seedFile(f.path());
+            SqlScript.Lines before = SqlScript.lines(repo.read(f.oldBlob()), seed);
+            SqlScript.Lines after = SqlScript.lines(repo.read(f.newBlob()), seed);
+            int[] split = repo.normalizedLinesChanged(f.oldBlob(), f.newBlob(), before::classOf, after::classOf, 3);
+            lines = split[SqlScript.CODE];
+            data = split[SqlScript.DATA_LINE];
+        } else {
+            lines = repo.normalizedLinesChanged(f.oldBlob(), f.newBlob());
+        }
+        double code = weights.otherCodeLine() * lines + weights.data() * data;
+        Contribution c = switch (kind) {
+            case JAVA, OTHER_CODE -> stylesheet(f.path())
+                    ? new Contribution(0, 0, 0, weights.style() * lines)
+                    : new Contribution(code, 0, 0, 0);
+            case JAVA_TEST, OTHER_TEST -> new Contribution(0, code, 0, 0);
             case CONFIG -> new Contribution(weights.configLine() * lines, 0, 0, 0);
             case DOC -> new Contribution(0, 0, weights.docLine() * lines, 0);
+            case DATA -> new Contribution(weights.data() * data, 0, 0, 0);
             case IGNORED -> Contribution.ZERO;
         };
-        return new FileReport(f.path(), oldPath(f), fc.kind(), null, f.linesAdded(), f.linesDeleted(),
-                Map.of(), lines, true, parseFailed, c);
+        Map<UnitKind, Integer> units = data > 0 ? Map.of(UnitKind.DATA, data) : Map.of();
+        return new FileReport(f.path(), oldPath(f), kind, null, f.linesAdded(), f.linesDeleted(),
+                units, lines, lines > 0 || data == 0, parseFailed, c);
+    }
+
+    /**
+     * File SQL: dòng thuộc câu lệnh INSERT, REPLACE, COPY (và mọi câu lệnh sửa dữ liệu trong file seed) là dữ liệu,
+     * dòng chỉ có comment không tính, xem {@link SqlScript}.
+     */
+    static boolean sql(String path) {
+        return path.toLowerCase(java.util.Locale.ROOT).endsWith(".sql");
     }
 
     /**

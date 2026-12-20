@@ -50,13 +50,14 @@ Những gì không được tính hoặc tính rất ít:
 - Method chỉ chuyển sang chỗ khác: 0. Method chép lại thân của method đã có (từ 3 câu lệnh, kể cả khi đổi tên biến): hệ số 0,1.
 - Getter, setter, equals, hashCode, toString, constructor chỉ gán field: hệ số 0,1.
 - Hàm test không có assert: hệ số 0,1.
+- Dữ liệu, không phải code: hệ số 0,05 mỗi dòng hoặc mỗi giá trị. Gồm file dịch (`i18n/messages.js`, `locales/vi.json`, `messages_vi.properties`…), file JSON/CSV/YAML trong thư mục `data/`, `fixtures/`, `seed/`…, câu lệnh `INSERT` trong file SQL (trong file seed như `V31__seed_users.sql` hay `data.sql` thì mọi câu lệnh sửa dữ liệu), và object hằng ngoài hàm trong JavaScript. Comment trong SQL không tính.
 - Commit và commit revert nó: cả hai 0.
 
 Commit có `Co-authored-by` được chia đều cho các tác giả.
 
 Cột **Có AI** là phần điểm của mỗi người đến từ commit có dấu vết trợ lý AI: AI (Claude, GitHub Copilot, Cursor, Codex, Gemini…) đứng tên tác giả hay `Co-authored-by`, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. Báo cáo cũng liệt kê file cấu hình AI trong repo (`CLAUDE.md`, `AGENTS.md`, `.agents/`, `.cursor/`…) và ai thêm. Dấu vết chỉ có khi công cụ AI tự ghi và người commit không xóa: 0% không chứng minh là không dùng AI. Thành viên có phần trăm số dòng lớn hơn 3 lần phần trăm khối lượng cộng giao diện bị gắn cờ "Nghi thổi phồng" để giảng viên xem lại, không phải để trừ điểm tự động.
 
-**Giới hạn đã biết:** SQL, HTML, Vue và các ngôn ngữ khác vẫn tính theo dòng; không nhận ra code do AI viết khi không có dấu vết trong commit; công việc ngoài git (thiết kế, họp, quản lý) không đo được; ai chuyển dấu `{` xuống dòng trên code của người khác vẫn được blame gán các dòng đó ở cột Sống sót.
+**Giới hạn đã biết:** HTML, Vue, phần định nghĩa bảng trong SQL và các ngôn ngữ khác vẫn tính theo dòng; không nhận ra code do AI viết khi không có dấu vết trong commit; công việc ngoài git (thiết kế, họp, quản lý) không đo được; ai chuyển dấu `{` xuống dòng trên code của người khác vẫn được blame gán các dòng đó ở cột Sống sót.
 
 ## Tài liệu
 

@@ -127,6 +127,27 @@ class ScoringTest {
     }
 
     @Test
+    void sqlInsertsAndTranslationsAreData() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write("db/init.sql", "-- bảng người dùng\nCREATE TABLE users (\n  id INT\n);\nINSERT INTO users VALUES\n  (1),\n  (2);\n")
+                    .write("web/src/i18n/messages.js", "export const vi = {\n  hello: 'Xin chào',\n  bye: 'Tạm biệt',\n};\n")
+                    .commit("An", "an@x.vn", "seed");
+            AnalysisReport r = new Analyzer(options).analyze(dir);
+
+            Map<String, FileReport> files = new java.util.HashMap<>();
+            r.commits().get(0).files().forEach(f -> files.put(f.path(), f));
+            FileReport sql = files.get("db/init.sql");
+            assertEquals(3, sql.normalizedLines(), "CREATE TABLE là code, comment không tính");
+            assertEquals(Map.of(UnitKind.DATA, 3), sql.units(), "INSERT là dữ liệu");
+            FileReport messages = files.get("web/src/i18n/messages.js");
+            assertEquals(FileKind.DATA, messages.kind());
+            assertEquals(Map.of(UnitKind.DATA, 4), messages.units());
+            assertFalse(messages.rough());
+            assertEquals(3 * 0.5 + (3 + 4) * 0.05, r.member("an@x.vn").orElseThrow().contribution().volume(), 1e-9);
+        }
+    }
+
+    @Test
     void javadocGoesToDocsAndTestsToTests() throws Exception {
         try (TestRepo t = TestRepo.init(dir)) {
             t.write("src/main/java/shop/PriceService.java", SERVICE).commit("An", "an@x.vn", "add");
