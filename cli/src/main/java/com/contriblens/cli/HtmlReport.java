@@ -100,10 +100,10 @@ final class HtmlReport {
     private static void renderTable(StringBuilder h, AnalysisReport r, List<MemberSummary> summary) {
         h.append("<h2>Tổng quan</h2>\n<table>\n<thead>\n<tr><th></th>")
                 .append("<th class=\"group\" colspan=\"3\">Cách đếm thông thường</th>")
-                .append("<th class=\"group ours\" colspan=\"5\">ContribLens</th><th></th><th></th></tr>\n")
+                .append("<th class=\"group ours\" colspan=\"6\">ContribLens</th><th></th><th></th></tr>\n")
                 .append("<tr><th>Thành viên</th><th class=\"num\">Commit</th><th class=\"num\">Dòng</th><th class=\"num\">Blame</th>")
                 .append("<th class=\"num ours\">Khối lượng</th><th class=\"num ours\">Giao diện</th><th class=\"num ours\">Sống sót</th>")
-                .append("<th class=\"num ours\">Kiểm thử</th><th class=\"num ours\">Tài liệu</th><th class=\"num\">Có AI</th><th>Cảnh báo</th></tr>\n</thead>\n<tbody>\n");
+                .append("<th class=\"num ours\">Kiểm thử</th><th class=\"num ours\">Tài liệu</th><th class=\"num ours\">Dọn dẹp</th><th class=\"num\">Có AI</th><th>Cảnh báo</th></tr>\n</thead>\n<tbody>\n");
         for (MemberSummary s : summary) {
             if (s.bot()) {
                 continue;
@@ -111,7 +111,7 @@ final class HtmlReport {
             h.append("<tr><td><a href=\"#m-").append(anchor(s.id())).append("\">").append(esc(s.name())).append("</a></td>")
                     .append(pct(s.commitsPct(), false)).append(pct(s.linesPct(), false)).append(pct(s.blamePct(), false))
                     .append(pct(s.volumePct(), true)).append(pct(s.uiPct(), true)).append(pct(s.survivalPct(), true))
-                    .append(pct(s.testsPct(), true)).append(pct(s.docsPct(), true)).append(pct(s.aiAssistedPct(), false)).append("<td>");
+                    .append(pct(s.testsPct(), true)).append(pct(s.docsPct(), true)).append(pct(s.cleanupPct(), true)).append(pct(s.aiAssistedPct(), false)).append("<td>");
             for (String f : s.flags()) {
                 h.append("<span class=\"warn\">").append(esc(f)).append("</span> ");
             }
@@ -130,6 +130,7 @@ final class HtmlReport {
                 <dt>Sống sót</dt><dd>Số dòng code có nghĩa còn ở bản cuối, theo git blame bỏ qua khoảng trắng và theo dấu code di chuyển giữa các file.</dd>
                 <dt>Kiểm thử</dt><dd>Như Khối lượng nhưng cho code test; test không có lời gọi assert gần như không được tính.</dd>
                 <dt>Tài liệu</dt><dd>Javadoc và file tài liệu (README, *.md).</dd>
+                <dt>Dọn dẹp</dt><dd>Phần code và dòng bị xóa mà không viết gì thay vào, đo theo cùng trọng số như khi viết mới. Chỉ để đối chiếu: xóa không được cộng điểm ở các cột khác. Xóa file người khác vừa thêm chưa quá 7 ngày không được tính ở đây.</dd>
                 <dt>Có AI</dt><dd>Phần điểm của chính người đó đến từ commit có dấu vết trợ lý AI: AI đứng tên tác giả hay Co-authored-by, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. 0% chỉ có nghĩa là không thấy dấu vết: dấu vết bị tắt hay bị xóa thì không ai biết được.</dd>
                 </dl>
                 """);
@@ -175,13 +176,14 @@ final class HtmlReport {
                     .append(commits.size()).append(" commit · khối lượng ").append(num(c.volume()))
                     .append(" · giao diện ").append(num(c.ui()))
                     .append(" · kiểm thử ").append(num(c.tests())).append(" · tài liệu ").append(num(c.docs()))
+                    .append(" · dọn dẹp ").append(num(c.cleanup()))
                     .append(" · ").append(m.survivingLines()).append(" dòng còn sống</span></summary>\n");
             if (commits.isEmpty()) {
                 h.append("<p class=\"small\">Không có commit trong khoảng thời gian được tính.</p>\n</details>\n");
                 continue;
             }
             h.append("<table>\n<thead><tr><th>Ngày</th><th>Commit</th><th class=\"num\">Dòng</th>")
-                    .append("<th class=\"num\">Khối lượng</th><th class=\"num\">Giao diện</th><th class=\"num\">Kiểm thử</th><th class=\"num\">Tài liệu</th></tr></thead>\n<tbody>\n");
+                    .append("<th class=\"num\">Khối lượng</th><th class=\"num\">Giao diện</th><th class=\"num\">Kiểm thử</th><th class=\"num\">Tài liệu</th><th class=\"num\">Dọn dẹp</th></tr></thead>\n<tbody>\n");
             for (CommitReport commit : commits) {
                 Contribution cc = commit.contribution();
                 h.append("<tr><td class=\"small\">").append(DAY.format(commit.authoredAt())).append("</td><td><code>")
@@ -209,7 +211,8 @@ final class HtmlReport {
                         .append("<td class=\"num\">").append(num(cc.volume())).append("</td>")
                         .append("<td class=\"num\">").append(num(cc.ui())).append("</td>")
                         .append("<td class=\"num\">").append(num(cc.tests())).append("</td>")
-                        .append("<td class=\"num\">").append(num(cc.docs())).append("</td></tr>\n");
+                        .append("<td class=\"num\">").append(num(cc.docs())).append("</td>")
+                        .append("<td class=\"num\">").append(num(cc.cleanup())).append("</td></tr>\n");
             }
             h.append("</tbody>\n</table>\n</details>\n");
         }
@@ -287,6 +290,7 @@ final class HtmlReport {
         row(h, "Mỗi dòng code chưa có cây cú pháp (phân tích thô)", w.otherCodeLine());
         row(h, "Mỗi dòng file cấu hình", w.configLine());
         row(h, "Mỗi dòng tài liệu", w.docLine());
+        row(h, "Hệ số cho phần bị xóa mà không viết gì thay vào (nhân với trọng số của loại đó; toàn bộ phần bị xóa được ghi ở cột Dọn dẹp)", w.deletion());
         h.append("</tbody>\n</table>\n<p class=\"small\">Commit và commit revert nó triệt tiêu nhau. Commit có <code>Co-authored-by</code> được chia đều.</p>\n");
     }
 

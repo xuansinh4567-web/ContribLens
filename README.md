@@ -36,11 +36,12 @@ Báo cáo đặt các cách đếm thông thường cạnh cách đo của Contr
 |---|---|
 | Commit, Dòng | Số commit, số dòng thêm/xóa trên mọi file (như GitHub Insights) |
 | Blame | Số dòng ở bản cuối theo `git blame` (như RepoSense) |
-| **Khối lượng** | Câu lệnh và khai báo bị thêm, xóa, sửa trên cây cú pháp, theo trọng số. Java, JavaScript, TypeScript, JSX có cây cú pháp; ngôn ngữ khác tính theo dòng đã bỏ khoảng trắng (phân tích thô) |
+| **Khối lượng** | Câu lệnh và khai báo được thêm hoặc sửa trên cây cú pháp, theo trọng số. Java, JavaScript, TypeScript, JSX có cây cú pháp; ngôn ngữ khác tính theo dòng đã bỏ khoảng trắng (phân tích thô) |
 | **Giao diện** | Thẻ JSX (0,5), thuộc tính trình bày như `className`, `style` (0,1), khai báo CSS (0,1), dòng SCSS/Less (0,1). Tách khỏi Khối lượng để commit đổi theme không làm phình điểm code |
 | **Sống sót** | Dòng code có nghĩa còn ở bản cuối, theo `git blame -w -M -C` trên các file đã lọc |
 | **Kiểm thử** | Như Khối lượng, cho code test |
 | **Tài liệu** | Javadoc và file tài liệu |
+| **Dọn dẹp** | Code và dòng bị xóa mà không viết gì thay vào, đo theo cùng trọng số như khi viết mới. Chỉ để đối chiếu, không cộng vào điểm |
 
 Những gì không được tính hoặc tính rất ít:
 
@@ -53,11 +54,12 @@ Những gì không được tính hoặc tính rất ít:
 - Getter, setter, equals, hashCode, toString, constructor chỉ gán field: hệ số 0,1.
 - Hàm test không có assert: hệ số 0,1.
 - Dữ liệu, không phải code: hệ số 0,05 mỗi dòng hoặc mỗi giá trị. Gồm file dịch (`i18n/messages.js`, `locales/vi.json`, `messages_vi.properties`…), file JSON/CSV/YAML trong thư mục `data/`, `fixtures/`, `seed/`…, câu lệnh `INSERT` trong file SQL (trong file seed như `V31__seed_users.sql` hay `data.sql` thì mọi câu lệnh sửa dữ liệu), và object hằng ngoài hàm trong JavaScript. Comment trong SQL không tính.
+- Xóa code: 0 (hệ số `deletion`). Phần bị xóa được ghi ở cột Dọn dẹp để việc bỏ code chết vẫn được thấy. Xóa file người khác vừa thêm chưa quá 7 ngày: không tính cả Dọn dẹp. Với file tính theo dòng, dòng sửa chỉ tính một lần (dòng mới), không tính thêm dòng cũ.
 - Commit và commit revert nó: cả hai 0.
 
 Commit có `Co-authored-by` được chia đều cho các tác giả.
 
-Cột **Có AI** là phần điểm của mỗi người đến từ commit có dấu vết trợ lý AI: AI (Claude, GitHub Copilot, Cursor, Codex, Gemini…) đứng tên tác giả hay `Co-authored-by`, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. Báo cáo cũng liệt kê file cấu hình AI trong repo (`CLAUDE.md`, `AGENTS.md`, `.agents/`, `.cursor/`…) và ai thêm. Dấu vết chỉ có khi công cụ AI tự ghi và người commit không xóa: 0% không chứng minh là không dùng AI. Thành viên có phần trăm số dòng lớn hơn 3 lần phần trăm khối lượng cộng giao diện bị gắn cờ "Nghi thổi phồng" để giảng viên xem lại, không phải để trừ điểm tự động.
+Cột **Có AI** là phần điểm của mỗi người đến từ commit có dấu vết trợ lý AI: AI (Claude, GitHub Copilot, Cursor, Codex, Gemini…) đứng tên tác giả hay `Co-authored-by`, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. Báo cáo cũng liệt kê file cấu hình AI trong repo (`CLAUDE.md`, `AGENTS.md`, `.agents/`, `.cursor/`…) và ai thêm. Dấu vết chỉ có khi công cụ AI tự ghi và người commit không xóa: 0% không chứng minh là không dùng AI. Thành viên có phần trăm số dòng lớn hơn 3 lần phần trăm khối lượng cộng giao diện và dọn dẹp bị gắn cờ "Nghi thổi phồng" để giảng viên xem lại, không phải để trừ điểm tự động.
 
 **Giới hạn đã biết:** HTML, Vue, phần định nghĩa bảng trong SQL và các ngôn ngữ khác vẫn tính theo dòng; không nhận ra code do AI viết khi không có dấu vết trong commit; công việc ngoài git (thiết kế, họp, quản lý) không đo được; ai chuyển dấu `{` xuống dòng trên code của người khác vẫn được blame gán các dòng đó ở cột Sống sót.
 

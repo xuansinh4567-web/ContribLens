@@ -29,16 +29,29 @@ public record FileDiff(List<ChangeUnit> units, int moves, boolean parseFailed,
         removedMethods = List.copyOf(removedMethods);
     }
 
+    /** Số đơn vị thêm hoặc sửa, theo loại; không tính đơn vị bị xóa. */
     public Map<UnitKind, Integer> counts() {
+        return counts(false);
+    }
+
+    /** Số đơn vị bị xóa, theo loại. */
+    public Map<UnitKind, Integer> deletedCounts() {
+        return counts(true);
+    }
+
+    private Map<UnitKind, Integer> counts(boolean deleted) {
         Map<UnitKind, Integer> m = new EnumMap<>(UnitKind.class);
         for (ChangeUnit u : units) {
-            m.merge(u.kind(), 1, Integer::sum);
+            if (u.deleted() == deleted) {
+                m.merge(u.kind(), 1, Integer::sum);
+            }
         }
         return m;
     }
 
+    /** Số đơn vị thêm hoặc sửa thuộc loại {@code kind}. */
     public int count(UnitKind kind) {
-        return (int) units.stream().filter(u -> u.kind() == kind).count();
+        return (int) units.stream().filter(u -> u.kind() == kind && !u.deleted()).count();
     }
 
     /**
@@ -52,7 +65,7 @@ public record FileDiff(List<ChangeUnit> units, int moves, boolean parseFailed,
         List<ChangeUnit> changed = units.stream()
                 .map(u -> ownedBy(u.owner(), owners)
                         && (CODE.contains(u.kind()) || (kind == UnitKind.MOVED && u.kind() == UnitKind.JAVADOC))
-                        ? new ChangeUnit(kind, u.nodeType(), u.owner()) : u)
+                        ? new ChangeUnit(kind, u.nodeType(), u.owner(), u.deleted()) : u)
                 .toList();
         return new FileDiff(changed, moves, parseFailed, addedMethods, removedMethods);
     }

@@ -217,6 +217,50 @@ public final class GitRepository implements AutoCloseable {
     }
 
     /**
+     * Dòng thêm và dòng bỏ, theo loại.
+     *
+     * @param added số dòng không trống ở bản mới thuộc các đoạn thay đổi (dòng thêm và dòng sửa)
+     * @param removed số dòng bị xóa mà không có dòng nào thay vào: ở mỗi đoạn thay đổi, phần dòng cũ nhiều hơn dòng mới
+     */
+    public record LineChanges(int[] added, int[] removed) {
+    }
+
+    /** Như {@link #normalizedLinesChanged(String, String, java.util.function.IntUnaryOperator, java.util.function.IntUnaryOperator, int)}, nhưng tách dòng thêm và dòng bỏ. */
+    public LineChanges lineChanges(String oldBlob, String newBlob, java.util.function.IntUnaryOperator oldClass,
+                                   java.util.function.IntUnaryOperator newClass, int classes) {
+        org.eclipse.jgit.diff.RawText a = rawText(oldBlob);
+        org.eclipse.jgit.diff.RawText b = rawText(newBlob);
+        org.eclipse.jgit.diff.EditList edits = org.eclipse.jgit.diff.DiffAlgorithm
+                .getAlgorithm(org.eclipse.jgit.diff.DiffAlgorithm.SupportedAlgorithm.HISTOGRAM)
+                .diff(RawTextComparator.WS_IGNORE_ALL, a, b);
+        int[] added = new int[classes];
+        int[] removed = new int[classes];
+        for (Edit e : edits) {
+            int[] old = new int[classes];
+            for (int i = e.getBeginA(); i < e.getEndA(); i++) {
+                if (!a.getString(i).isBlank()) {
+                    old[oldClass.applyAsInt(i)]++;
+                }
+            }
+            int[] now = new int[classes];
+            for (int i = e.getBeginB(); i < e.getEndB(); i++) {
+                if (!b.getString(i).isBlank()) {
+                    now[newClass.applyAsInt(i)]++;
+                }
+            }
+            for (int k = 0; k < classes; k++) {
+                added[k] += now[k];
+                removed[k] += Math.max(0, old[k] - now[k]);
+            }
+        }
+        return new LineChanges(added, removed);
+    }
+
+    public LineChanges lineChanges(String oldBlob, String newBlob) {
+        return lineChanges(oldBlob, newBlob, i -> 0, i -> 0, 1);
+    }
+
+    /**
      * Như {@link #normalizedLinesChanged(String, String)}, nhưng đếm riêng theo loại của từng dòng.
      *
      * @param oldClass loại (từ 0 đến {@code classes - 1}) của dòng thứ i (đếm từ 0) ở bản cũ

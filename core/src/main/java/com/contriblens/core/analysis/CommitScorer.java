@@ -68,6 +68,15 @@ final class CommitScorer {
     }
 
     private final Map<String, Churn> churn = new HashMap<>();
+
+    /** Xóa file người khác thêm vào chưa quá khoảng này thì không được tính gì, kể cả Dọn dẹp. */
+    static final Duration FRESH_FILE = Duration.ofDays(7);
+
+    private record Added(String memberId, Instant at) {
+    }
+
+    /** Ai thêm mỗi file đang có, và lúc nào. */
+    private final Map<String, Added> addedBy = new HashMap<>();
     private final Map<String, Double> sizeCache = new HashMap<>();
 
     /**
@@ -214,6 +223,7 @@ final class CommitScorer {
             done.put(e.getKey().change(), scoreSyntax(e.getKey(), e.getValue()));
         }
 
+        freshDeletes(c, memberId, done, reasons);
         capChurn(c, memberId, done, reasons);
         List<FileReport> files = new ArrayList<>(done.values());
         Contribution total = Contribution.ZERO;
@@ -241,6 +251,45 @@ final class CommitScorer {
                     + String.join(", ", duplicatedNames));
         }
         return new Scored(files, total, reasons, found.refactorings());
+    }
+
+    /**
+     * Xóa file mà người khác vừa thêm (chưa quá {@link #FRESH_FILE}) không được tính gì, kể cả Dọn dẹp: đó thường là
+     * bỏ việc của bạn cùng nhóm, không phải dọn code cũ.
+     */
+    private void freshDeletes(CommitInfo c, String memberId, Map<FileChange, FileReport> done, List<String> reasons) {
+        List<String> fresh = new ArrayList<>();
+        for (var e : done.entrySet()) {
+            FileChange f = e.getKey();
+            switch (f.type()) {
+                case ADD, COPY -> addedBy.put(f.newPath(), new Added(memberId, c.authoredAt()));
+                case RENAME -> {
+                    Added a = addedBy.remove(f.oldPath());
+                    if (a != null) {
+                        addedBy.put(f.newPath(), a);
+                    }
+                }
+                case DELETE -> {
+                    if (moves.deletedTo(c.sha(), f.oldPath()).isPresent()) {
+                        break; // bản thêm ở chỗ mới còn cần biết ai thêm file
+                    }
+                    Added a = addedBy.remove(f.oldPath());
+                    FileReport r = e.getValue();
+                    if (a != null && !a.memberId().equals(memberId)
+                            && Duration.between(a.at(), c.authoredAt()).compareTo(FRESH_FILE) <= 0
+                            && (r.contribution().total() > 0 || r.contribution().cleanup() > 0)) {
+                        e.setValue(r.withContribution(r.units(), Contribution.ZERO));
+                        fresh.add(f.oldPath());
+                    }
+                }
+                case MODIFY -> {
+                }
+            }
+        }
+        if (!fresh.isEmpty()) {
+            reasons.add("Xóa file người khác vừa thêm chưa quá " + FRESH_FILE.toDays()
+                    + " ngày, không tính điểm, không tính dọn dẹp: " + String.join(", ", fresh));
+        }
     }
 
     /**
@@ -334,7 +383,13 @@ final class CommitScorer {
             return scoreByLines(j.change(), j.fc(), true);
         }
         Map<UnitKind, Integer> counts = d.counts();
-        boolean test = j.test();
+        Contribution c = withDeleted(points(counts, j.test()), points(d.deletedCounts(), j.test()));
+        FileChange f = j.change();
+        return new FileReport(f.path(), oldPath(f), j.fc().kind(), null, f.linesAdded(), f.linesDeleted(),
+                counts, 0, false, false, c);
+    }
+
+    private Contribution points(Map<UnitKind, Integer> counts, boolean test) {
         double code = 0;
         double ui = 0;
         for (var e : counts.entrySet()) {
@@ -349,10 +404,12 @@ final class CommitScorer {
             }
         }
         double docs = weights.javadoc() * counts.getOrDefault(UnitKind.JAVADOC, 0);
-        Contribution c = test ? new Contribution(0, code, docs, 0) : new Contribution(code, 0, docs, ui);
-        FileChange f = j.change();
-        return new FileReport(f.path(), oldPath(f), j.fc().kind(), null, f.linesAdded(), f.linesDeleted(),
-                counts, 0, false, false, c);
+        return test ? new Contribution(0, code, docs, 0) : new Contribution(code, 0, docs, ui);
+    }
+
+    /** Điểm của phần thêm, cộng phần bị xóa nhân hệ số xóa; toàn bộ phần bị xóa được ghi vào Dọn dẹp. */
+    private Contribution withDeleted(Contribution added, Contribution removed) {
+        return added.plus(removed.times(weights.deletion())).withCleanup(removed.total());
     }
 
     private FileReport scoreByLines(FileChange f, FileClassifier.FileClass fc, boolean parseFailed) {
@@ -361,23 +418,37 @@ final class CommitScorer {
         }
         FileKind kind = fc.kind();
         int lines;
-        int data = 0;
-        if (kind == FileKind.DATA) {
-            lines = 0;
-            data = repo.normalizedLinesChanged(f.oldBlob(), f.newBlob());
-        } else if (kind.isCode() && sql(f.path())) {
+        int data;
+        int linesRemoved;
+        int dataRemoved;
+        if (kind.isCode() && sql(f.path())) {
             boolean seed = SqlScript.seedFile(f.path());
             SqlScript.Lines before = SqlScript.lines(repo.read(f.oldBlob()), seed);
             SqlScript.Lines after = SqlScript.lines(repo.read(f.newBlob()), seed);
-            int[] split = repo.normalizedLinesChanged(f.oldBlob(), f.newBlob(), before::classOf, after::classOf, 3);
-            lines = split[SqlScript.CODE];
-            data = split[SqlScript.DATA_LINE];
+            GitRepository.LineChanges ch = repo.lineChanges(f.oldBlob(), f.newBlob(), before::classOf, after::classOf, 3);
+            lines = ch.added()[SqlScript.CODE];
+            data = ch.added()[SqlScript.DATA_LINE];
+            linesRemoved = ch.removed()[SqlScript.CODE];
+            dataRemoved = ch.removed()[SqlScript.DATA_LINE];
         } else {
-            lines = repo.normalizedLinesChanged(f.oldBlob(), f.newBlob());
+            GitRepository.LineChanges ch = repo.lineChanges(f.oldBlob(), f.newBlob());
+            boolean isData = kind == FileKind.DATA;
+            lines = isData ? 0 : ch.added()[0];
+            data = isData ? ch.added()[0] : 0;
+            linesRemoved = isData ? 0 : ch.removed()[0];
+            dataRemoved = isData ? ch.removed()[0] : 0;
         }
+        Contribution c = withDeleted(byLines(kind, f.path(), lines, data), byLines(kind, f.path(), linesRemoved, dataRemoved));
+        Map<UnitKind, Integer> units = data > 0 ? Map.of(UnitKind.DATA, data) : Map.of();
+        return new FileReport(f.path(), oldPath(f), kind, null, f.linesAdded(), f.linesDeleted(),
+                units, lines, lines > 0 || data == 0, parseFailed, c);
+    }
+
+    /** Điểm của {@code lines} dòng code (hoặc cấu hình, tài liệu) và {@code data} dòng dữ liệu trong file loại {@code kind}. */
+    private Contribution byLines(FileKind kind, String path, int lines, int data) {
         double code = weights.otherCodeLine() * lines + weights.data() * data;
-        Contribution c = switch (kind) {
-            case JAVA, OTHER_CODE -> stylesheet(f.path())
+        return switch (kind) {
+            case JAVA, OTHER_CODE -> stylesheet(path)
                     ? new Contribution(0, 0, 0, weights.style() * lines)
                     : new Contribution(code, 0, 0, 0);
             case JAVA_TEST, OTHER_TEST -> new Contribution(0, code, 0, 0);
@@ -386,9 +457,6 @@ final class CommitScorer {
             case DATA -> new Contribution(weights.data() * data, 0, 0, 0);
             case IGNORED -> Contribution.ZERO;
         };
-        Map<UnitKind, Integer> units = data > 0 ? Map.of(UnitKind.DATA, data) : Map.of();
-        return new FileReport(f.path(), oldPath(f), kind, null, f.linesAdded(), f.linesDeleted(),
-                units, lines, lines > 0 || data == 0, parseFailed, c);
     }
 
     /**

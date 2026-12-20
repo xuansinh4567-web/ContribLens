@@ -134,7 +134,7 @@ public final class ScriptDiffer {
 
         List<ChangeUnit> units = new ArrayList<>();
         for (Touch t : touched.values()) {
-            units.add(new ChangeUnit(kindOf(t.anchor(), css), t.anchor().getType().name, owner(t.anchor())));
+            units.add(new ChangeUnit(kindOf(t.anchor(), css), t.anchor().getType().name, owner(t.anchor()), !t.inDst()));
         }
         return new FileDiff(units, moves, false, functions(dst, mappings::isDstMapped), functions(src, mappings::isSrcMapped));
     }

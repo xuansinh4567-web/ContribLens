@@ -127,6 +127,44 @@ class ScoringTest {
     }
 
     @Test
+    void deletingIsNotScoredButShownAsCleanup() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.at("2026-09-01T08:00:00Z").write("src/main/java/shop/PriceService.java", SERVICE)
+                    .write("app/util.py", "a = 1\nb = 2\nc = 3\nd = 4\n")
+                    .commit("An", "an@x.vn", "add");
+            t.at("2026-09-20T08:00:00Z").write("src/main/java/shop/PriceService.java", SERVICE.replace("""
+                            if (percent < 0 || percent > 100) {
+                                throw new IllegalArgumentException("percent");
+                            }
+                    """, ""))
+                    .write("app/util.py", "a = 1\nb = 20\n")
+                    .commit("Binh", "binh@x.vn", "clean up");
+            AnalysisReport r = new Analyzer(options).analyze(dir);
+
+            Contribution binh = r.member("binh@x.vn").orElseThrow().contribution();
+            assertEquals(0.5, binh.volume(), 1e-9, "chỉ dòng b = 20 là viết mới, xóa không được điểm");
+            assertEquals(2 * 1.0 + 2 * 0.5, binh.cleanup(), 1e-9, "câu if và throw; 2 dòng Python bỏ mà không có gì thay");
+            assertEquals(0.5, binh.total(), 1e-9, "Dọn dẹp không cộng vào tổng điểm");
+        }
+    }
+
+    @Test
+    void deletingAFileSomeoneElseJustAddedCountsForNothing() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.at("2026-09-01T08:00:00Z").write("app/old.py", "x = 1\ny = 2\n").commit("An", "an@x.vn", "old");
+            t.at("2026-09-20T08:00:00Z").write("app/new.py", "z = 1\nw = 2\n").commit("An", "an@x.vn", "new");
+            t.at("2026-09-22T08:00:00Z").delete("app/new.py").delete("app/old.py").commit("Binh", "binh@x.vn", "remove");
+            AnalysisReport r = new Analyzer(options).analyze(dir);
+
+            assertEquals(2 * 0.5, r.member("binh@x.vn").orElseThrow().contribution().cleanup(), 1e-9,
+                    "chỉ file cũ được tính dọn dẹp");
+            CommitReport remove = r.commits().stream().filter(c -> c.subject().equals("remove")).findFirst().orElseThrow();
+            assertTrue(remove.reasons().stream().anyMatch(x -> x.startsWith("Xóa file người khác vừa thêm")
+                    && x.contains("app/new.py") && !x.contains("app/old.py")), remove.reasons().toString());
+        }
+    }
+
+    @Test
     void sqlInsertsAndTranslationsAreData() throws Exception {
         try (TestRepo t = TestRepo.init(dir)) {
             t.write("db/init.sql", "-- bảng người dùng\nCREATE TABLE users (\n  id INT\n);\nINSERT INTO users VALUES\n  (1),\n  (2);\n")

@@ -83,14 +83,15 @@ class JavaDifferTest {
     }
 
     @Test
-    void deletionsCountToo() {
+    void deletionsAreCountedSeparately() {
         String changed = BASE.replace("""
                         for (int p : prices) {
                             sum += p;
                         }
                 """, "");
         FileDiff d = differ.diff(BASE, changed);
-        assertEquals(2, d.count(UnitKind.LOGIC));
+        assertEquals(0, d.count(UnitKind.LOGIC));
+        assertEquals(java.util.Map.of(UnitKind.LOGIC, 2), d.deletedCounts(), "vòng for và câu lệnh trong nó");
     }
 
     @Test

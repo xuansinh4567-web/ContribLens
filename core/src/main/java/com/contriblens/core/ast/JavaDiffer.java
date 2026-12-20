@@ -108,7 +108,7 @@ public final class JavaDiffer {
         List<ChangeUnit> units = new ArrayList<>();
         for (Touch t : touched.values()) {
             UnitKind kind = t.renameOnly() ? UnitKind.REFACTORING : classify(t.anchor(), testFile);
-            units.add(new ChangeUnit(kind, t.anchor().getType().name, owner(t.anchor())));
+            units.add(new ChangeUnit(kind, t.anchor().getType().name, owner(t.anchor()), !t.inDst()));
         }
         return new FileDiff(units, moves, false, methods(dst, mappings::isDstMapped), methods(src, mappings::isSrcMapped));
     }

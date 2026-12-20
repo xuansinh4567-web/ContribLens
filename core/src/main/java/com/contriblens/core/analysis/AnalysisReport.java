@@ -19,7 +19,8 @@ public record AnalysisReport(String algorithmVersion, Weights weights, String re
 
     /**
      * Phiên bản cách tính điểm, tăng mỗi khi điểm của cùng một repo có thể đổi. 0.2.0: diff cú pháp JS/TS/CSS,
-     * chiều Giao diện, dữ liệu (file dịch, SQL INSERT), dump dữ liệu, di chuyển file, trần viết lại liên tục.
+     * chiều Giao diện, dữ liệu (file dịch, SQL INSERT), dump dữ liệu, di chuyển file, trần viết lại liên tục, xóa code
+     * không tính điểm (chiều Dọn dẹp).
      */
     public static final String ALGORITHM_VERSION = "0.2.0";
 
