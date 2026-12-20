@@ -35,6 +35,7 @@ final class CommitScorer {
     private final FileClassifier classifier;
     private final Weights weights;
     private final RefactoringDetector refactorings;
+    private final FileMoves moves;
     private long refactoringNanos;
     private final JavaDiffer differ = new JavaDiffer();
     private final ScriptDiffer scriptDiffer = new ScriptDiffer();
@@ -42,12 +43,15 @@ final class CommitScorer {
 
     /**
      * @param refactorings bộ phát hiện refactoring, hoặc {@code null} để bỏ qua bước này
+     * @param moves file di chuyển mà git không nhận ra, xem {@link FileMoves}
      */
-    CommitScorer(GitRepository repo, FileClassifier classifier, Weights weights, RefactoringDetector refactorings) {
+    CommitScorer(GitRepository repo, FileClassifier classifier, Weights weights, RefactoringDetector refactorings,
+                 FileMoves moves) {
         this.repo = repo;
         this.classifier = classifier;
         this.weights = weights;
         this.refactorings = refactorings;
+        this.moves = moves;
     }
 
     /** Tổng thời gian đã dành cho RefactoringMiner, tính bằng giây. */
@@ -79,7 +83,29 @@ final class CommitScorer {
         List<String> reasons = new ArrayList<>();
         Map<FileChange, FileReport> done = new LinkedHashMap<>();
         List<SyntaxFile> java = new ArrayList<>();
-        for (FileChange f : c.changes()) {
+        List<String> movedAway = new ArrayList<>();
+        List<String> movedIn = new ArrayList<>();
+        for (FileChange change : c.changes()) {
+            FileChange f = change;
+            if (f.type() == FileChange.Type.DELETE) {
+                var to = moves.deletedTo(c.sha(), f.oldPath());
+                if (to.isPresent()) {
+                    done.put(f, new FileReport(f.path(), null, classify(f).kind(), null, f.linesAdded(),
+                            f.linesDeleted(), Map.of(), 0, false, false, Contribution.ZERO));
+                    movedAway.add(f.oldPath() + " → " + to.get().newPath());
+                    continue;
+                }
+            } else if (f.type() == FileChange.Type.ADD) {
+                var from = moves.addedFrom(c.sha(), f.newPath());
+                if (from.isPresent()) {
+                    FileMoves.Move m = from.get();
+                    f = new FileChange(FileChange.Type.RENAME, m.oldPath(), f.newPath(), m.oldBlob(), f.newBlob(),
+                            f.linesAdded(), f.linesDeleted(), f.binary());
+                    movedIn.add(m.oldPath() + " → " + m.newPath() + (m.deleteSha().equals(c.sha()) ? ""
+                            : " (bản cũ bị xóa " + (m.deletedAt().isBefore(m.addedAt()) ? "trước" : "sau") + " "
+                            + (m.days() == 0 ? "trong cùng ngày" : m.days() + " ngày") + ")"));
+                }
+            }
             FileClassifier.FileClass fc = classify(f);
             boolean isJava = fc.kind() == FileKind.JAVA || fc.kind() == FileKind.JAVA_TEST;
             SyntaxLanguage language = fc.kind() == FileKind.OTHER_CODE || fc.kind() == FileKind.OTHER_TEST
@@ -167,6 +193,12 @@ final class CommitScorer {
             total = total.plus(new Contribution(credit, 0, 0, 0));
             reasons.add(found.creditable() + " refactoring đổi tên/di chuyển được tính " + fmt(credit)
                     + " điểm; các chỗ sửa chỉ do đổi tên không tính thêm");
+        }
+        if (!movedIn.isEmpty()) {
+            reasons.add("File chuyển từ chỗ khác, chỉ tính phần khác với bản cũ: " + String.join(", ", movedIn));
+        }
+        if (!movedAway.isEmpty()) {
+            reasons.add("Xóa file đã chuyển sang chỗ khác, không tính điểm: " + String.join(", ", movedAway));
         }
         if (!movedNames.isEmpty()) {
             reasons.add("Chỉ di chuyển, không tính điểm: " + String.join(", ", movedNames));

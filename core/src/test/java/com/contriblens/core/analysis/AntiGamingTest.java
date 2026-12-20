@@ -164,4 +164,53 @@ class AntiGamingTest {
         assertTrue(c.refactorings().isEmpty());
         assertTrue(c.contribution().volume() > 1.0);
     }
+
+    static final String LOGIN = """
+            import { useState } from 'react';
+
+            export function Login({ onSubmit }) {
+              const [email, setEmail] = useState('');
+              const [password, setPassword] = useState('');
+              function submit(e) {
+                e.preventDefault();
+                onSubmit(email, password);
+              }
+              return (
+                <form onSubmit={submit}>
+                  <input value={email} onChange={e => setEmail(e.target.value)} />
+                  <input value={password} onChange={e => setPassword(e.target.value)} />
+                  <button>Đăng nhập</button>
+                </form>
+              );
+            }
+            """;
+
+    @Test
+    void fileMovedAcrossTwoCommitsIsCreditedOnlyForItsChanges() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.at("2026-09-01T03:00:00Z").write("web/src/pages/Login.jsx", LOGIN).commit("An", "an@x.vn", "login");
+            t.at("2026-09-03T03:00:00Z")
+                    .write("web/src/features/auth/Login.jsx", LOGIN.replace("useState('');\n  const [password",
+                            "useState('demo@x.vn');\n  const [password"))
+                    .commit("Binh", "binh@x.vn", "move login to features");
+            t.delete("web/src/pages/Login.jsx").commit("Binh", "binh@x.vn", "remove old pages");
+            AnalysisReport r = new Analyzer(options.withRefactorings(false)).analyze(dir);
+
+            CommitReport copy = r.commits().get(1);
+            CommitReport remove = r.commits().get(2);
+            assertEquals(1.0, copy.contribution().total(), 1e-9, "chỉ một câu lệnh khác bản cũ");
+            assertEquals("web/src/pages/Login.jsx", copy.files().get(0).oldPath());
+            assertEquals(0, remove.contribution().total(), 1e-9);
+            assertTrue(remove.reasons().stream().anyMatch(x -> x.startsWith("Xóa file đã chuyển")), remove.reasons().toString());
+        }
+    }
+
+    @Test
+    void similarityIgnoresWhitespaceAndCountsRepeatedLines() {
+        var a = FileMoves.normalizedLines("a = 1;\n\n  b = 2;\nb = 2;\nc();\nd();\n");
+        var b = FileMoves.normalizedLines("a=1;\nb = 2;\nc();\nd();\ne();\n");
+        assertEquals(4.0 / 5, FileMoves.similarity(a, b), 1e-9);
+        assertEquals(0, FileMoves.similarity(FileMoves.normalizedLines("x;\n"), FileMoves.normalizedLines("x;\n")), 1e-9,
+                "file quá ngắn");
+    }
 }

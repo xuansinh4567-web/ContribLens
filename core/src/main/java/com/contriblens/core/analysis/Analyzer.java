@@ -57,7 +57,7 @@ public final class Analyzer {
             FileClassifier classifier = new FileClassifier(options.ignoreGlobs());
 
             CommitScorer scorer = new CommitScorer(repo, classifier, options.weights(),
-                    options.refactorings() ? new RefactoringDetector() : null);
+                    options.refactorings() ? new RefactoringDetector() : null, FileMoves.find(history, repo, classifier));
             List<CommitReport> commits = new ArrayList<>();
             Map<String, String> aiConfig = new java.util.LinkedHashMap<>(); // gốc cấu hình AI → ai thêm, khi nào
             progress.start("Chấm điểm từng commit", history.size());
