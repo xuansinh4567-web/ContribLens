@@ -15,7 +15,7 @@ mvn -B package -DskipTests
 java -jar cli/target/contriblens.jar analyze <thư mục repo> --out report
 ```
 
-Kết quả: `report/report.html` để đọc và `report/report.json` cho công cụ khác. Chạy trên spring-petclinic (1.056 commit) mất khoảng 1 phút trên laptop. Repo đồ án React + Spring 463 commit mất khoảng 6 phút: RefactoringMiner và git blame chiếm phần lớn thời gian, `--no-blame` còn khoảng 2,5 phút.
+Kết quả: `report/report.html` để đọc và `report/report.json` cho công cụ khác. Trên laptop 12 luồng, spring-petclinic (1.056 commit) mất khoảng 30 giây, repo đồ án React + Spring 463 commit mất 1,5 đến 2,5 phút tùy lúc máy hạ xung. Kết quả diff, RefactoringMiner và git blame được lưu ở `~/.contriblens/cache`: chạy lại khi không có commit mới chỉ mất vài giây, có commit mới thì chỉ phần mới được tính (riêng git blame chạy lại cả). Số đo chi tiết ở [docs/hieu-nang.md](docs/hieu-nang.md).
 
 Các tùy chọn hay dùng:
 
@@ -25,6 +25,7 @@ Các tùy chọn hay dùng:
 | `--ignore "src/main/webapp/template/**"` | Bỏ qua thêm file (vd. template mua về), dùng nhiều lần được |
 | `--since 2026-09-07 --until 2026-12-20` | Chỉ tính commit trong học kỳ |
 | `--no-refactorings` | Không chạy RefactoringMiner: nhanh hơn, kém chính xác hơn |
+| `--no-cache` | Không dùng và không lưu kết quả của lần chạy trước |
 
 Gõ `java -jar cli/target/contriblens.jar --help` để xem đủ.
 

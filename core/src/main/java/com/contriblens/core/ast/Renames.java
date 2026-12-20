@@ -36,6 +36,19 @@ public final class Renames {
         return pairs.size();
     }
 
+    /** Các cặp đổi tên, theo thứ tự đã thêm. */
+    public List<Pair> pairs() {
+        return pairs.keySet().stream().map(k -> {
+            int sep = k.indexOf('\u0000');
+            return new Pair(k.substring(0, sep), k.substring(sep + 1));
+        }).toList();
+    }
+
+    /** Chuỗi đại diện cho tập cặp đổi tên, dùng làm khóa cache. */
+    public String key() {
+        return String.join("\u0001", pairs.keySet());
+    }
+
     /** {@code true} nếu đổi nhãn {@code oldLabel} thành {@code newLabel} chỉ là áp dụng một cặp đổi tên. */
     boolean explains(String oldLabel, String newLabel) {
         if (pairs.isEmpty() || oldLabel == null || newLabel == null) {

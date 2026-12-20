@@ -54,7 +54,7 @@ class MainTest {
     @Test
     void analyzeWritesJsonAndEscapedHtml() throws Exception {
         Path report = tmp.resolve("out");
-        int code = run("analyze", repo().toString(), "--out", report.toString(), "--no-refactorings");
+        int code = run("analyze", repo().toString(), "--out", report.toString(), "--no-refactorings", "--no-cache");
         assertEquals(0, code, err.toString(StandardCharsets.UTF_8));
 
         String console = out.toString(StandardCharsets.UTF_8);

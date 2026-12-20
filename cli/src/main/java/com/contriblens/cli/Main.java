@@ -72,6 +72,7 @@ public final class Main {
                 .withBlame(a.blame())
                 .withMergeByName(a.mergeByName())
                 .withBranch(a.branch())
+                .withCacheDir(a.cache() ? Path.of(System.getProperty("user.home"), ".contriblens", "cache") : null)
                 .withProgress(a.quiet() ? null : new ConsoleProgress(err, System.console() != null));
         try {
             long start = System.nanoTime();

@@ -10,7 +10,8 @@ import java.util.List;
 
 /** Tham số của lệnh {@code analyze}. */
 record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant since, Instant until,
-               boolean refactorings, boolean blame, boolean mergeByName, String branch, boolean quiet) {
+               boolean refactorings, boolean blame, boolean mergeByName, String branch, boolean quiet,
+               boolean cache) {
 
     static final String USAGE = """
             Cách dùng: contriblens analyze <thư mục repo> [tùy chọn]
@@ -27,6 +28,8 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
               --no-refactorings     không chạy RefactoringMiner (nhanh hơn, kém chính xác hơn)
               --no-blame            không chạy git blame (bỏ các cột Blame và Sống sót)
               --no-name-merge       không tự gộp các danh tính trùng tên
+              --no-cache            không dùng và không lưu kết quả của lần chạy trước
+                                    (mặc định lưu ở ~/.contriblens/cache, lần chạy sau nhanh hơn)
               --quiet               không in tiến độ
               -h, --help            in hướng dẫn này
               --version             in phiên bản
@@ -44,6 +47,7 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
         boolean mergeByName = true;
         String branch = null;
         boolean quiet = false;
+        boolean cache = true;
         for (int i = 0; i < args.size(); i++) {
             String a = args.get(i);
             switch (a) {
@@ -57,6 +61,7 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
                 case "--no-name-merge" -> mergeByName = false;
                 case "--branch" -> branch = value(args, ++i, a);
                 case "--quiet" -> quiet = true;
+                case "--no-cache" -> cache = false;
                 default -> {
                     if (a.startsWith("-")) {
                         throw new IllegalArgumentException("Tùy chọn không hợp lệ: " + a);
@@ -75,7 +80,7 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
             throw new IllegalArgumentException("--since phải trước --until");
         }
         return new CliArgs(repo, out, aliases, List.copyOf(ignore), since, until, refactorings, blame, mergeByName,
-                branch, quiet);
+                branch, quiet, cache);
     }
 
     private static String value(List<String> args, int i, String option) {

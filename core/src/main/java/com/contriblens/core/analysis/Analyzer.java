@@ -63,9 +63,15 @@ public final class Analyzer {
             IdentityResolver identities = IdentityResolver.build(people, options.aliases(), options.mergeByName());
             notes.addAll(identities.notes());
             FileClassifier classifier = new FileClassifier(options.ignoreGlobs());
+            ResultCache cache = options.cacheDir() == null ? ResultCache.disabled()
+                    : ResultCache.open(options.cacheDir(), repoDir);
+            if (cache.loadError() != null) {
+                notes.add("Không đọc được bộ nhớ đệm " + cache.file() + " (" + cache.loadError() + "): mọi thứ được tính lại.");
+            }
 
             CommitScorer scorer = new CommitScorer(repo, classifier, options.weights(),
-                    options.refactorings() ? RefactoringDetector::new : null, FileMoves.find(history, repo, classifier));
+                    options.refactorings() ? RefactoringDetector::new : null, FileMoves.find(history, repo, classifier),
+                    cache);
             List<CommitReport> commits = new ArrayList<>();
             Map<String, String> aiConfig = new java.util.LinkedHashMap<>(); // gốc cấu hình AI → ai thêm, khi nào
             progress.start("Chấm điểm từng commit", history.size());
@@ -156,16 +162,16 @@ public final class Analyzer {
                     // Mỗi file một tiến trình git blame, chạy song song; kết quả được cộng theo đúng thứ tự file.
                     ExecutorService blamers = Executors.newFixedThreadPool(THREADS, daemon("contriblens-blame"));
                     try {
-                        List<Future<Blamed>> blamed = new ArrayList<>();
+                        List<Future<ResultCache.BlameCounts>> blamed = new ArrayList<>();
                         for (GitRepository.TrackedFile f : files) {
-                            blamed.add(f.binary() ? null : blamers.submit(() -> blame(blame, head, f, repo, classifier)));
+                            blamed.add(f.binary() ? null : blamers.submit(() -> blame(blame, head, f, repo, classifier, cache)));
                         }
-                        for (Future<Blamed> future : blamed) {
+                        for (Future<ResultCache.BlameCounts> future : blamed) {
                             progress.advance();
                             if (future == null) {
                                 continue;
                             }
-                            Blamed b = await(future);
+                            ResultCache.BlameCounts b = await(future);
                             b.lines().forEach((person, n) ->
                                     baseline.computeIfAbsent(identities.resolve(person).id(), k -> new long[3])[2] += n);
                             b.surviving().forEach((person, n) ->
@@ -178,6 +184,19 @@ public final class Analyzer {
                 } else {
                     notes.add("Không chạy được git blame (không có git dòng lệnh hoặc repo bare): bỏ qua các chỉ số dựa trên blame.");
                 }
+            }
+
+            if (cache.enabled()) {
+                if (cache.hits() > 0) {
+                    notes.add("Dùng lại " + cache.hits() + " kết quả diff và RefactoringMiner đã lưu từ lần chạy trước, tính mới "
+                            + cache.misses() + ". Kết quả lưu theo nội dung file nên không phụ thuộc lần chạy.");
+                }
+                try {
+                    cache.save(target.commit());
+                } catch (IOException e) {
+                    notes.add("Không ghi được bộ nhớ đệm " + cache.file() + ": " + e.getMessage());
+                }
+                t = lap(timings, "Ghi bộ nhớ đệm", t, Progress.NONE);
             }
 
             List<MemberReport> members = new ArrayList<>();
@@ -195,30 +214,32 @@ public final class Analyzer {
     }
 
     /**
-     * Kết quả blame của một file, đã đếm theo tác giả git.
-     *
-     * @param lines số dòng theo git blame thường
-     * @param surviving số dòng code có nghĩa còn sống (blame bỏ qua khoảng trắng, theo dấu code di chuyển); rỗng nếu
-     *                  file không phải code
+     * Blame một file, đã đếm theo tác giả git: số dòng theo git blame thường, và nếu file là code thì số dòng code có
+     * nghĩa còn sống (blame bỏ qua khoảng trắng, theo dấu code di chuyển). Lấy từ cache nếu đầu nhánh chưa đổi.
      */
-    private record Blamed(Map<Person, Long> lines, Map<Person, Long> surviving) {
-    }
-
-    private static Blamed blame(GitBlame blame, String head, GitRepository.TrackedFile f, GitRepository repo,
-                                FileClassifier classifier) {
+    private static ResultCache.BlameCounts blame(GitBlame blame, String head, GitRepository.TrackedFile f,
+                                                 GitRepository repo, FileClassifier classifier, ResultCache cache) {
+        boolean code = classifier.classify(f.path(), false, repo.read(f.blob())).kind().isCode();
+        String key = ResultCache.blameKey(head, f.path());
+        ResultCache.BlameCounts cached = cache.blame(key);
+        if (cached != null && (cached.code() || !code)) {
+            return code ? cached : new ResultCache.BlameCounts(cached.lines(), Map.of(), false);
+        }
         Map<Person, Long> lines = new java.util.LinkedHashMap<>();
         for (GitBlame.Line line : blame.blame(head, f.path(), false)) {
             lines.merge(line.author(), 1L, Long::sum);
         }
         Map<Person, Long> surviving = new java.util.LinkedHashMap<>();
-        if (classifier.classify(f.path(), false, repo.read(f.blob())).kind().isCode()) {
+        if (code) {
             for (GitBlame.Line line : blame.blame(head, f.path(), true)) {
                 if (Survival.counts(line.content())) {
                     surviving.merge(line.author(), 1L, Long::sum);
                 }
             }
         }
-        return new Blamed(lines, surviving);
+        ResultCache.BlameCounts counts = new ResultCache.BlameCounts(lines, surviving, code);
+        cache.putBlame(key, counts);
+        return counts;
     }
 
     /** Số luồng chạy song song phần chấm điểm và git blame. */

@@ -40,6 +40,7 @@ final class CommitScorer {
     private final Weights weights;
     private final ThreadLocal<RefactoringDetector> refactorings;
     private final FileMoves moves;
+    private final ResultCache cache;
     private final java.util.concurrent.atomic.AtomicLong refactoringNanos = new java.util.concurrent.atomic.AtomicLong();
     private final JavaDiffer differ = new JavaDiffer();
     private final ScriptDiffer scriptDiffer = new ScriptDiffer();
@@ -83,15 +84,17 @@ final class CommitScorer {
     /**
      * @param refactorings tạo bộ phát hiện refactoring (mỗi luồng một bộ), hoặc {@code null} để bỏ qua bước này
      * @param moves file di chuyển mà git không nhận ra, xem {@link FileMoves}
+     * @param cache kết quả diff và RefactoringMiner của lần chạy trước
      */
     CommitScorer(GitRepository repo, FileClassifier classifier, Weights weights,
                  java.util.function.Supplier<RefactoringDetector> refactorings,
-                 FileMoves moves) {
+                 FileMoves moves, ResultCache cache) {
         this.repo = repo;
         this.classifier = classifier;
         this.weights = weights;
         this.refactorings = refactorings == null ? null : ThreadLocal.withInitial(refactorings);
         this.moves = moves;
+        this.cache = cache;
     }
 
     /** Tổng thời gian đã dành cho RefactoringMiner, cộng mọi luồng, tính bằng giây. */
@@ -189,24 +192,37 @@ final class CommitScorer {
         if (refactorings != null && !c.isMerge() && java.stream().anyMatch(SyntaxFile::java)) {
             Map<String, String> before = new LinkedHashMap<>();
             Map<String, String> after = new LinkedHashMap<>();
+            Map<String, String> beforeBlobs = new LinkedHashMap<>();
+            Map<String, String> afterBlobs = new LinkedHashMap<>();
             for (SyntaxFile j : java) {
                 if (!j.java()) {
                     continue;
                 }
-                if (j.change().oldPath() != null) before.put(j.change().oldPath(), j.before());
-                if (j.change().newPath() != null) after.put(j.change().newPath(), j.after());
+                if (j.change().oldPath() != null) {
+                    before.put(j.change().oldPath(), j.before());
+                    beforeBlobs.put(j.change().oldPath(), j.change().oldBlob());
+                }
+                if (j.change().newPath() != null) {
+                    after.put(j.change().newPath(), j.after());
+                    afterBlobs.put(j.change().newPath(), j.change().newBlob());
+                }
             }
-            long t0 = System.nanoTime();
-            found = refactorings.get().detect(before, after);
-            refactoringNanos.addAndGet(System.nanoTime() - t0);
+            // Chỉ thêm hay chỉ xóa file Java thì không có gì để so: RefactoringMiner không chạy, không lưu cache.
+            if (!before.isEmpty() && !after.isEmpty()) {
+                found = cache.refactorings(ResultCache.refactoringKey(beforeBlobs, afterBlobs), () -> {
+                    long t0 = System.nanoTime();
+                    RefactoringDetector.Result r = refactorings.get().detect(before, after);
+                    refactoringNanos.addAndGet(System.nanoTime() - t0);
+                    return r;
+                });
+            }
         }
         Renames renames = found.renames();
 
         // Diff cây cú pháp từng file (Java, JavaScript, TypeScript, CSS), song song theo file.
         List<Diffed> diffs = java.parallelStream()
-                .map(j -> new Diffed(j.change(), j.fc(), j.java()
-                        ? differ.diff(j.before(), j.after(), j.test(), renames)
-                        : scriptDiffer.diff(j.language(), j.before(), j.after(), j.test())))
+                .map(j -> new Diffed(j.change(), j.fc(), diff(j.language(), j.test(),
+                        j.change().oldBlob(), j.before(), j.change().newBlob(), j.after(), j.java() ? renames : Renames.NONE)))
                 .toList();
 
         // Kích thước của bản mới nếu viết từ đầu, cho trần viết lại liên tục ở finish. finish chạy tuần tự, nên tính
@@ -229,8 +245,7 @@ final class CommitScorer {
                 if (points <= cheapPointsPerLine(f.path()) * lines) {
                     return;
                 }
-                full = j.java() ? differ.diff("", j.after(), j.test(), Renames.NONE)
-                        : scriptDiffer.diff(j.language(), "", j.after(), j.test());
+                full = diff(j.language(), j.test(), null, "", f.newBlob(), j.after(), Renames.NONE);
             }
             if (!full.parseFailed()) {
                 sizes.put(sizeKey(f), sizeOf(full));
@@ -432,15 +447,28 @@ final class CommitScorer {
             SyntaxLanguage language = fc.kind() == FileKind.OTHER_CODE || fc.kind() == FileKind.OTHER_TEST
                     ? SyntaxLanguage.forPath(f.path()).orElse(null) : null;
             if (isJava || language != null) {
-                String text = repo.read(f.newBlob());
                 boolean test = fc.kind().isTest();
-                FileDiff d = isJava ? differ.diff("", text, test, Renames.NONE) : scriptDiffer.diff(language, "", text, test);
+                FileDiff d = diff(language, test, null, "", f.newBlob(), repo.read(f.newBlob()), Renames.NONE);
                 if (!d.parseFailed()) {
                     return sizeOf(d);
                 }
             }
             return scoreByLines(add, fc, false).contribution().total();
         });
+    }
+
+    /**
+     * Diff cây cú pháp của một file, lấy từ cache nếu đã có.
+     *
+     * @param language ngôn ngữ ngoài Java, hoặc {@code null} với file Java
+     * @param oldBlob blob của bản cũ, {@code null} khi so với file rỗng
+     */
+    private FileDiff diff(SyntaxLanguage language, boolean test, String oldBlob, String before,
+                          String newBlob, String after, Renames renames) {
+        String key = ResultCache.diffKey(language == null ? "JAVA" : language.name(), test, oldBlob, newBlob, renames);
+        return cache.diff(key, () -> language == null
+                ? differ.diff(before, after, test, renames)
+                : scriptDiffer.diff(language, before, after, test));
     }
 
     private static double cheapPointsPerLine(String path) {
