@@ -1,7 +1,6 @@
 package com.contriblens.core.ast;
 
 import com.github.gumtreediff.actions.EditScript;
-import com.github.gumtreediff.actions.SimplifiedChawatheScriptGenerator;
 import com.github.gumtreediff.actions.model.Action;
 import com.github.gumtreediff.actions.model.Delete;
 import com.github.gumtreediff.actions.model.Insert;
@@ -105,7 +104,7 @@ public final class ScriptDiffer {
             return new FileDiff(List.of(), 0, true, List.of(), List.of());
         }
         MappingStore mappings = matcher().match(src, dst);
-        EditScript script = new SimplifiedChawatheScriptGenerator().computeActions(mappings);
+        EditScript script = EditScripts.simplified(mappings);
 
         boolean css = language == SyntaxLanguage.CSS;
         Map<Tree, Touch> touched = new LinkedHashMap<>();
