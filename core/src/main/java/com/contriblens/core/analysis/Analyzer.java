@@ -71,7 +71,7 @@ public final class Analyzer {
                         .filter(id -> !id.equals(author.id())).distinct().toList();
                 List<String> agents = List.copyOf(AiAgents.inCommit(c.author(), coPeople, c.message()));
 
-                CommitScorer.Scored scored = scorer.score(c);
+                CommitScorer.Scored scored = scorer.score(c, author.id());
                 commits.add(new CommitReport(c.sha(), author.id(), coAuthors, c.authoredAt(), c.subject(),
                         c.isMerge(), options.inWindow(c.authoredAt()), scored.files(), scored.contribution(),
                         scored.reasons(), scored.refactorings(), agents));

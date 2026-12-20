@@ -213,4 +213,37 @@ class AntiGamingTest {
         assertEquals(0, FileMoves.similarity(FileMoves.normalizedLines("x;\n"), FileMoves.normalizedLines("x;\n")), 1e-9,
                 "file quá ngắn");
     }
+
+    @Test
+    void rewritingTheSameFileOverAndOverIsCappedAtItsSize() throws Exception {
+        String calc = """
+                package x;
+
+                class Calc {
+                    int f(int a) {
+                        int b = a + 1;
+                        int c = b * 2;
+                        return c - 3;
+                    }
+                }
+                """;
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.at("2026-09-01T03:00:00Z").write("src/main/java/x/Calc.java", calc).commit("An", "an@x.vn", "v1");
+            for (int i = 2; i <= 4; i++) {
+                t.write("src/main/java/x/Calc.java", calc.replace("+ 1", "+ " + i).replace("* 2", "* " + (i + 1))
+                        .replace("- 3", "- " + (i + 2))).commit("An", "an@x.vn", "v" + i);
+            }
+            t.at("2026-09-20T03:00:00Z").write("src/main/java/x/Calc.java",
+                    calc.replace("+ 1", "+ 10").replace("* 2", "* 20").replace("- 3", "- 30")).commit("An", "an@x.vn", "later");
+            AnalysisReport r = new Analyzer(options.withRefactorings(false)).analyze(dir);
+
+            double size = r.commits().get(0).contribution().total();
+            assertEquals(0.5 + 0.5 + 3, size, 1e-9, "class + method + 3 câu lệnh");
+            double window = r.commits().subList(0, 4).stream().mapToDouble(c -> c.contribution().total()).sum();
+            assertEquals(size, window, 1e-9, "trong 14 ngày chỉ được tính bằng kích thước file");
+            assertTrue(r.commits().get(1).reasons().stream().anyMatch(x -> x.startsWith("Viết đi viết lại")),
+                    r.commits().get(1).reasons().toString());
+            assertEquals(3.0, r.commits().get(4).contribution().total(), 1e-9, "sau 14 ngày tính lại từ đầu");
+        }
+    }
 }

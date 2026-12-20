@@ -14,7 +14,10 @@ import com.contriblens.core.git.FileChange;
 import com.contriblens.core.git.GitRepository;
 import com.contriblens.core.refactoring.RefactoringDetector;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -40,6 +43,32 @@ final class CommitScorer {
     private final JavaDiffer differ = new JavaDiffer();
     private final ScriptDiffer scriptDiffer = new ScriptDiffer();
     private final Set<Long> knownBodies = new HashSet<>();
+
+    /** Cửa sổ của trần viết lại liên tục. */
+    static final Duration CHURN_WINDOW = Duration.ofDays(14);
+    /**
+     * Khi điểm đã nhận còn dưới mức này nhân số dòng của bản lớn nhất thì chưa tính kích thước thật của file (tốn một
+     * lần diff cả file): code viết mới thường được khoảng 0,3 điểm mỗi dòng. Đây là ước lượng, nên trần có thể bị
+     * vượt một ít ở file có ít câu lệnh trên mỗi dòng.
+     */
+    static final double CHEAP_POINTS_PER_LINE = 0.25;
+    /** Như {@link #CHEAP_POINTS_PER_LINE} cho CSS, mỗi khai báo chỉ được 0,1 điểm. */
+    static final double CHEAP_STYLE_POINTS_PER_LINE = 0.1;
+
+    /** Điểm một người đã nhận trên một file trong cửa sổ hiện tại, và bản lớn nhất của file trong cửa sổ đó. */
+    private static final class Churn {
+        final Instant start;
+        double credited;
+        int maxLines = -1;
+        FileChange largest;
+
+        Churn(Instant start) {
+            this.start = start;
+        }
+    }
+
+    private final Map<String, Churn> churn = new HashMap<>();
+    private final Map<String, Double> sizeCache = new HashMap<>();
 
     /**
      * @param refactorings bộ phát hiện refactoring, hoặc {@code null} để bỏ qua bước này
@@ -79,7 +108,10 @@ final class CommitScorer {
         }
     }
 
-    Scored score(CommitInfo c) {
+    /**
+     * @param memberId người được tính commit, để áp trần viết lại liên tục theo từng người
+     */
+    Scored score(CommitInfo c, String memberId) {
         List<String> reasons = new ArrayList<>();
         Map<FileChange, FileReport> done = new LinkedHashMap<>();
         List<SyntaxFile> java = new ArrayList<>();
@@ -182,6 +214,7 @@ final class CommitScorer {
             done.put(e.getKey().change(), scoreSyntax(e.getKey(), e.getValue()));
         }
 
+        capChurn(c, memberId, done, reasons);
         List<FileReport> files = new ArrayList<>(done.values());
         Contribution total = Contribution.ZERO;
         for (FileReport f : files) {
@@ -208,6 +241,84 @@ final class CommitScorer {
                     + String.join(", ", duplicatedNames));
         }
         return new Scored(files, total, reasons, found.refactorings());
+    }
+
+    /**
+     * Trần viết lại liên tục: trong 14 ngày kể từ lần đầu một người sửa một file, tổng điểm người đó nhận trên file
+     * không vượt quá điểm của bản lớn nhất của file trong khoảng đó, nếu viết bản ấy từ đầu. Viết đi viết lại cùng
+     * một phần vì thế chỉ được tính một lần. Chỉ áp dụng cho code.
+     */
+    private void capChurn(CommitInfo c, String memberId, Map<FileChange, FileReport> done, List<String> reasons) {
+        List<String> capped = new ArrayList<>();
+        for (var e : done.entrySet()) {
+            FileChange f = e.getKey();
+            FileReport r = e.getValue();
+            if (r == null || !r.kind().isCode()) {
+                continue;
+            }
+            String key = memberId + '\0' + f.path();
+            if (f.type() == FileChange.Type.RENAME && f.oldPath() != null) {
+                Churn before = churn.remove(memberId + '\0' + f.oldPath());
+                if (before != null) {
+                    churn.put(key, before);
+                }
+            }
+            if (f.newBlob() == null) {
+                churn.remove(key);
+                continue;
+            }
+            Churn s = churn.get(key);
+            if (s == null || Duration.between(s.start, c.authoredAt()).compareTo(CHURN_WINDOW) > 0) {
+                s = new Churn(c.authoredAt());
+                churn.put(key, s);
+            }
+            int lines = (int) repo.read(f.newBlob()).lines().filter(l -> !l.isBlank()).count();
+            if (lines > s.maxLines) {
+                s.maxLines = lines;
+                s.largest = f;
+            }
+            double points = r.contribution().total();
+            if (points <= 0) {
+                continue;
+            }
+            double allowed = points;
+            if (s.credited + points > (stylesheet(f.path()) ? CHEAP_STYLE_POINTS_PER_LINE : CHEAP_POINTS_PER_LINE) * s.maxLines) {
+                allowed = Math.max(0, Math.min(points, sizePoints(s.largest) - s.credited));
+            }
+            if (allowed < points - 1e-9) {
+                e.setValue(r.withContribution(r.units(), r.contribution().times(allowed / points)));
+                capped.add(f.path() + " (bớt " + fmt(points - allowed) + ")");
+            }
+            s.credited += allowed;
+        }
+        if (!capped.isEmpty()) {
+            reasons.add("Viết đi viết lại cùng một file: trong 14 ngày, điểm của một người trên một file không vượt quá "
+                    + "kích thước lớn nhất của file đó: " + String.join(", ", capped));
+        }
+    }
+
+    /** Điểm của file {@code f} (bản sau khi đổi) nếu viết nó từ đầu. */
+    private double sizePoints(FileChange f) {
+        return sizeCache.computeIfAbsent(f.newBlob() + '\0' + f.path(), k -> {
+            FileChange add = new FileChange(FileChange.Type.ADD, null, f.path(), null, f.newBlob(), 0, 0, false);
+            FileClassifier.FileClass fc = classify(add);
+            boolean isJava = fc.kind() == FileKind.JAVA || fc.kind() == FileKind.JAVA_TEST;
+            SyntaxLanguage language = fc.kind() == FileKind.OTHER_CODE || fc.kind() == FileKind.OTHER_TEST
+                    ? SyntaxLanguage.forPath(f.path()).orElse(null) : null;
+            if (isJava || language != null) {
+                String text = repo.read(f.newBlob());
+                boolean test = fc.kind().isTest();
+                FileDiff d = isJava ? differ.diff("", text, test, Renames.NONE) : scriptDiffer.diff(language, "", text, test);
+                if (!d.parseFailed()) {
+                    double total = 0;
+                    for (var u : d.counts().entrySet()) {
+                        total += weights.of(u.getKey()) * u.getValue();
+                    }
+                    return total;
+                }
+            }
+            return scoreByLines(add, fc, false).contribution().total();
+        });
     }
 
     private FileClassifier.FileClass classify(FileChange f) {

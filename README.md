@@ -47,6 +47,8 @@ Những gì không được tính hoặc tính rất ít:
 - Định dạng lại code (kể cả chạy Prettier), comment, import: 0.
 - File lock, thư viện chép vào, kết quả build, file sinh tự động, file nén, dump dữ liệu (SQL, JSON có dòng rất dài), file nhị phân: bị loại, kèm lý do. CSS viết gọn trên một dòng vẫn được chấm theo khai báo.
 - Đổi tên (theo RefactoringMiner): các chỗ sửa vì đổi tên tính 0, mỗi refactoring được 1 điểm, tối đa 10 mỗi commit.
+- File chuyển chỗ mà git không nhận là đổi tên (xóa ở chỗ này, thêm file giống trên 70% ở chỗ khác, trong vòng 7 ngày): bản xóa 0, bản thêm chỉ tính phần khác.
+- Viết đi viết lại cùng một file: trong 14 ngày, điểm của một người trên một file không vượt quá điểm của bản lớn nhất của file đó.
 - Method chỉ chuyển sang chỗ khác: 0. Method chép lại thân của method đã có (từ 3 câu lệnh, kể cả khi đổi tên biến): hệ số 0,1.
 - Getter, setter, equals, hashCode, toString, constructor chỉ gán field: hệ số 0,1.
 - Hàm test không có assert: hệ số 0,1.
