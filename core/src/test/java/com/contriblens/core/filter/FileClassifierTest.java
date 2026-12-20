@@ -100,6 +100,23 @@ class FileClassifierTest {
     }
 
     @Test
+    void compactHandWrittenCssIsCodeButLargeMinifiedCssIsNot() {
+        String compact = ".tx-page{display:grid;gap:18px}".repeat(200);
+        assertEquals(FileKind.OTHER_CODE, classifier.classify("src/features/tx/transactions.css", false, compact).kind());
+
+        String library = ".btn{display:inline-block;padding:4px}".repeat(1_000);
+        assertEquals(IgnoreReason.MINIFIED, classifier.classify("src/assets/lib.css", false, library).reason());
+    }
+
+    @Test
+    void dataWithVeryLongLinesIsADump() {
+        String dump = "-- MySQL dump 10.13\nINSERT INTO t VALUES " + "(1,'a'),".repeat(2_000) + "(2,'b');\n";
+        assertEquals(IgnoreReason.DATA_DUMP, classifier.classify("Backend/database_init.sql", false, dump).reason());
+        assertEquals(IgnoreReason.DATA_DUMP,
+                classifier.classify("web/src/data/export.json", false, "[" + "{\"id\":1},".repeat(2_000) + "{}]").reason());
+    }
+
+    @Test
     void appliesUserGlobs() {
         FileClassifier c = new FileClassifier(List.of("src/main/webapp/template/**", "**/*.sample.sql", "legacy/*.java"));
         assertEquals(IgnoreReason.USER_RULE, c.classify("src/main/webapp/template/css/site.css", false).reason());

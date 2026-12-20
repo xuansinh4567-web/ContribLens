@@ -7,6 +7,7 @@ public enum IgnoreReason {
     BUILD_OUTPUT("kết quả build"),
     IDE("file cấu hình IDE hoặc hệ điều hành"),
     MINIFIED("file đã nén (minified) hoặc source map"),
+    DATA_DUMP("dump dữ liệu (SQL, JSON, CSV có dòng rất dài)"),
     GENERATED("file sinh tự động"),
     BINARY("file nhị phân"),
     USER_RULE("khớp mẫu bỏ qua do người dùng cấu hình");

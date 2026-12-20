@@ -222,7 +222,7 @@ final class HtmlReport {
                 .collect(Collectors.groupingBy(FileReport::ignoreReason, () -> new EnumMap<>(IgnoreReason.class), Collectors.counting()));
         for (var e : ignored.entrySet()) {
             long lines = files.stream().filter(f -> f.ignoreReason() == e.getKey()).mapToLong(f -> f.linesAdded() + f.linesDeleted()).sum();
-            parts.add(e.getValue() + " file " + e.getKey().label() + " bị loại (" + lines + " dòng)");
+            parts.add(e.getKey().label() + ": loại " + e.getValue() + " file, " + lines + " dòng");
         }
         long rough = files.stream().filter(FileReport::rough).filter(f -> f.kind() == FileKind.OTHER_CODE || f.kind() == FileKind.OTHER_TEST).count();
         if (rough > 0) {

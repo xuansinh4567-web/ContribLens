@@ -45,7 +45,7 @@ Báo cáo đặt các cách đếm thông thường cạnh cách đo của Contr
 Những gì không được tính hoặc tính rất ít:
 
 - Định dạng lại code (kể cả chạy Prettier), comment, import: 0.
-- File lock, thư viện chép vào, kết quả build, file sinh tự động, file nén, file nhị phân: bị loại, kèm lý do.
+- File lock, thư viện chép vào, kết quả build, file sinh tự động, file nén, dump dữ liệu (SQL, JSON có dòng rất dài), file nhị phân: bị loại, kèm lý do. CSS viết gọn trên một dòng vẫn được chấm theo khai báo.
 - Đổi tên (theo RefactoringMiner): các chỗ sửa vì đổi tên tính 0, mỗi refactoring được 1 điểm, tối đa 10 mỗi commit.
 - Method chỉ chuyển sang chỗ khác: 0. Method chép lại thân của method đã có (từ 3 câu lệnh, kể cả khi đổi tên biến): hệ số 0,1.
 - Getter, setter, equals, hashCode, toString, constructor chỉ gán field: hệ số 0,1.
