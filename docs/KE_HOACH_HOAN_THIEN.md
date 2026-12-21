@@ -267,6 +267,13 @@ Giữ nguyên 6 nguyên tắc ở kế hoạch gốc (mục 3), thêm:
 - Phần "Phân tích thô" ghi rõ ngôn ngữ nào đã có cây cú pháp, ngôn ngữ nào vẫn đếm dòng.
 - Cập nhật README và hướng dẫn sử dụng.
 
+**Kết quả (21/12/2026):** đạt.
+
+- Điểm dữ liệu mẫu tách khỏi Khối lượng thành chiều riêng (`data`). Chiều này vẫn được cộng vào tổng, nên tổng điểm từng commit và từng người trên SWP391 và petclinic không đổi. 587 điểm (SWP391) và 49,3 điểm (petclinic) chuyển từ Khối lượng sang Dữ liệu mẫu.
+- Bảng tổng quan, cả HTML lẫn console, chia ba nhóm: Cách đếm thông thường (Commit, Dòng, Blame), ContribLens (Khối lượng, Giao diện, Sống sót, Kiểm thử, Tài liệu), Phụ (Dữ liệu mẫu, Dọn dẹp, Có AI). Cột Giao diện và Dọn dẹp đã có từ A3 và A7.
+- Mục "Phân tích thô: cách đo từng ngôn ngữ" liệt kê, theo các file đã đổi: ngôn ngữ, đuôi file, cách đo, số lần sửa, số dòng và số lần lỗi cú pháp. Trên petclinic, 12 trong 31 lần sửa CSS lỗi cú pháp nên rơi về đếm dòng; JSP và HTML là phần đếm dòng lớn nhất.
+- README và hướng dẫn sử dụng viết lại theo bản hiện tại: các nhóm cột, các mục của báo cáo, `--branch`, `--no-blame`, `--no-cache`, luật merge, file chuyển chỗ, viết đi viết lại.
+
 ### Commit dự kiến (giai đoạn A)
 
 - `feat(cli): choose the analyzed branch and show progress`
@@ -942,7 +949,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] A8 Hiệu năng (blame song song, cache)
 - [x] A9 Công giải quyết conflict
 - [x] A10 Hoàn thiện nhận diện AI
-- [ ] A11 Báo cáo và tài liệu
+- [x] A11 Báo cáo và tài liệu
 
 **Giai đoạn B** (`v0.3-bench`)
 - [ ] Khung benchmark và Mallory
