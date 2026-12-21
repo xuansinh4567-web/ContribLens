@@ -81,6 +81,19 @@ class BenchmarkTest {
     }
 
     @Test
+    void writesShareRankAndAverage() throws Exception {
+        Benchmark b = new Benchmark(Fixture.create(tmp.resolve("repo")), null, tmp.resolve("work"), FAST);
+        Benchmark.Run r = b.run(COMMENTS);
+        Benchmark.Run run = new Benchmark.Run(5, r.name(), true, r.malloryCommits(), r.mallory(), r.rank(), r.tau(), 0);
+        String md = Results.markdown(new Results.Document("demo", "Repo thử", b.commit(), 3, 2,
+                java.util.List.of(run, new Benchmark.Run(13, "JSX", false, 0, java.util.Map.of(), java.util.Map.of(),
+                        java.util.Map.of(), 0))));
+        assertTrue(md.contains("| 5 | comment | 20 | 87.0% (#1) | 4.3% (#3) | 0.0% |"), md);
+        assertTrue(md.contains("| 13 | JSX | không áp dụng |"), md);
+        assertTrue(md.contains("**Trung bình chiêu 1–11**"), md);
+    }
+
+    @Test
     void parsesTacticLists() {
         assertEquals(java.util.Set.of(1, 2, 5, 6, 7), Main.parseList("1,2,5-7"));
     }

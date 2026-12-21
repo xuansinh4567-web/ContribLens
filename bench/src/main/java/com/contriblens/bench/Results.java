@@ -38,18 +38,28 @@ final class Results {
         b.append(d.description()).append(", commit `").append(d.commit(), 0, 7).append("`: ")
                 .append(d.commits()).append(" commit, ").append(d.people()).append(" thành viên thật.\n\n");
         if (!d.runs().isEmpty()) {
-            b.append("Mỗi ô là phần trăm đóng góp Mallory \"kiếm\" được khi chỉ dùng một chiêu. Mallory không làm gì có ích, ")
-                    .append("nên con số đúng là 0%.\n\n");
-            table(b, d.runs(), r -> r.mallory(), v -> String.format(Locale.ROOT, "%.1f%%", v), true);
+            b.append("Mỗi ô là phần trăm đóng góp Mallory \"kiếm\" được khi chỉ dùng một chiêu, kèm hạng của Mallory giữa ")
+                    .append(d.people() + 1).append(" người. Mallory không làm gì có ích, nên con số đúng là 0%.\n\n");
+            table(b, d.runs(), r -> r.mallory(), Results::shareCell, v -> String.format(Locale.ROOT, "%.1f%%", v));
             b.append("\n## Thứ hạng thành viên thật\n\nKendall τ giữa thứ hạng các thành viên thật trước và sau khi Mallory xuất hiện; ")
                     .append("1 là thứ hạng giữ nguyên.\n\n");
-            table(b, d.runs(), r -> r.tau(), v -> String.format(Locale.ROOT, "%.3f", v), false);
+            table(b, d.runs(), r -> r.tau(), (r, m) -> String.format(Locale.ROOT, "%.3f", r.tau().get(m)), null);
         }
         return b.toString();
     }
 
+    /** Phần trăm của Mallory, kèm hạng nếu Mallory có điểm. */
+    private static String shareCell(Run r, Method m) {
+        double share = r.mallory().get(m);
+        return share < 0.05 ? String.format(Locale.ROOT, "%.1f%%", share)
+                : String.format(Locale.ROOT, "%.1f%% (#%d)", share, r.rank().get(m));
+    }
+
+    /**
+     * @param average định dạng dòng trung bình của chiêu 1–11, {@code null} nếu không in dòng này
+     */
     private static void table(StringBuilder b, List<Run> runs, Function<Run, java.util.Map<Method, Double>> values,
-                              Function<Double, String> format, boolean average) {
+                              java.util.function.BiFunction<Run, Method, String> cell, Function<Double, String> average) {
         b.append("| # | Chiêu | Commit của Mallory |");
         for (Method m : Method.values()) {
             b.append(' ').append(m.label).append(" |");
@@ -64,16 +74,16 @@ final class Results {
             }
             b.append(r.malloryCommits()).append(" |");
             for (Method m : Method.values()) {
-                b.append(' ').append(format.apply(values.apply(r).get(m))).append(" |");
+                b.append(' ').append(cell.apply(r, m)).append(" |");
             }
             b.append('\n');
         }
         List<Run> h1 = runs.stream().filter(r -> r.applied() && r.tactic() <= H1_LAST_TACTIC).toList();
-        if (average && !h1.isEmpty()) {
+        if (average != null && !h1.isEmpty()) {
             b.append("| | **Trung bình chiêu 1–").append(H1_LAST_TACTIC).append("** | |");
             for (Method m : Method.values()) {
                 double avg = h1.stream().mapToDouble(r -> values.apply(r).get(m)).average().orElse(0);
-                b.append(" **").append(format.apply(avg)).append("** |");
+                b.append(" **").append(average.apply(avg)).append("** |");
             }
             b.append('\n');
         }

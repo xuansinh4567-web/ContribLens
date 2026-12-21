@@ -62,10 +62,11 @@ public final class Benchmark {
      *
      * @param applied {@code false} nếu repo không có thứ chiêu cần, khi đó không có số liệu
      * @param mallory phần trăm Mallory kiếm được theo từng phương pháp
+     * @param rank hạng của Mallory giữa mọi thành viên theo từng phương pháp, 1 là cao nhất
      * @param tau Kendall τ giữa thứ hạng thành viên thật trước và sau, theo từng phương pháp
      */
     public record Run(int tactic, String name, boolean applied, int malloryCommits, Map<Method, Double> mallory,
-                      Map<Method, Double> tau, double seconds) {
+                      Map<Method, Integer> rank, Map<Method, Double> tau, double seconds) {
     }
 
     private final Path source;
@@ -109,16 +110,19 @@ public final class Benchmark {
         long start = System.nanoTime();
         try (Workspace w = Workspace.create(source, commit, workDir)) {
             if (!t.apply(w)) {
-                return new Run(t.id(), t.name(), false, 0, Map.of(), Map.of(), 0);
+                return new Run(t.id(), t.name(), false, 0, Map.of(), Map.of(), Map.of(), 0);
             }
             Shares s = measure(w);
             Map<Method, Double> mallory = new EnumMap<>(Method.class);
+            Map<Method, Integer> rank = new EnumMap<>(Method.class);
             Map<Method, Double> tau = new EnumMap<>(Method.class);
             for (Method m : Method.values()) {
-                mallory.put(m, s.mallory() == null ? 0.0 : s.of(m, s.mallory()));
+                double share = s.mallory() == null ? 0.0 : s.of(m, s.mallory());
+                mallory.put(m, share);
+                rank.put(m, 1 + (int) s.people().stream().filter(id -> s.of(m, id) > share + 1e-9).count());
                 tau.put(m, tau(base, s, m));
             }
-            return new Run(t.id(), t.name(), true, w.commits(), mallory, tau, (System.nanoTime() - start) / 1e9);
+            return new Run(t.id(), t.name(), true, w.commits(), mallory, rank, tau, (System.nanoTime() - start) / 1e9);
         }
     }
 
