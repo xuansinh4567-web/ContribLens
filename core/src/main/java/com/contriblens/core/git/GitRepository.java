@@ -423,8 +423,18 @@ public final class GitRepository implements AutoCloseable {
         return false;
     }
 
+    /** Blob lớn hơn chừng này byte (video, bản build) không được đọc: coi là file nhị phân. */
+    static final long MAX_BLOB_BYTES = 16L * 1024 * 1024;
+
+    /** Thay cho nội dung blob quá lớn: một byte 0 để {@link #isBinary} nhận là nhị phân. */
+    private static final byte[] TOO_LARGE = {0};
+
     private byte[] bytes(String blobId) throws IOException {
-        return blobId == null ? new byte[0] : repo.open(ObjectId.fromString(blobId)).getBytes();
+        return blobId == null ? new byte[0] : bytes(repo.open(ObjectId.fromString(blobId)), MAX_BLOB_BYTES);
+    }
+
+    static byte[] bytes(org.eclipse.jgit.lib.ObjectLoader loader, long limit) throws IOException {
+        return loader.getSize() > limit ? TOO_LARGE.clone() : loader.getCachedBytes(Integer.MAX_VALUE).clone();
     }
 
     private AbstractTreeIterator tree(RevCommit c) throws IOException {
@@ -539,7 +549,7 @@ public final class GitRepository implements AutoCloseable {
             return org.eclipse.jgit.diff.RawText.EMPTY_TEXT;
         }
         try {
-            return new org.eclipse.jgit.diff.RawText(repo.open(ObjectId.fromString(blob)).getBytes());
+            return new org.eclipse.jgit.diff.RawText(bytes(blob));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -595,7 +605,7 @@ public final class GitRepository implements AutoCloseable {
             return "";
         }
         try {
-            return new String(repo.open(ObjectId.fromString(blobId)).getBytes(), StandardCharsets.UTF_8);
+            return new String(bytes(blobId), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

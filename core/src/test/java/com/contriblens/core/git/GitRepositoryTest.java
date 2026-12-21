@@ -83,6 +83,21 @@ class GitRepositoryTest {
     }
 
     @Test
+    void blobsOverTheLimitAreTreatedAsBinaryWithoutReadingThem() throws Exception {
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write("video.txt", "x".repeat(4096)).commit("An", "an@x.vn", "add");
+            try (GitRepository repo = GitRepository.open(dir);
+                 org.eclipse.jgit.lib.Repository raw = new org.eclipse.jgit.storage.file.FileRepositoryBuilder()
+                         .setGitDir(dir.resolve(".git").toFile()).build()) {
+                String blob = repo.history().get(0).changes().get(0).newBlob();
+                org.eclipse.jgit.lib.ObjectLoader loader = raw.open(org.eclipse.jgit.lib.ObjectId.fromString(blob));
+                assertTrue(GitRepository.isBinary(GitRepository.bytes(loader, 1024)));
+                assertEquals(4096, GitRepository.bytes(loader, 8192).length);
+            }
+        }
+    }
+
+    @Test
     void detectsRenameDeleteAndBinary() throws Exception {
         String body = "line one\nline two\nline three\nline four\n";
         try (TestRepo t = TestRepo.init(dir)) {
