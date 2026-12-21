@@ -31,7 +31,7 @@ final class HtmlReport {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault());
 
-    private static final String CSS = """
+    static final String CSS = """
             :root { --bg:#fff; --fg:#1c1c1c; --muted:#5f6368; --line:#e3e3e3; --soft:#f6f7f8; --warn-bg:#fff4e5; --warn-fg:#8a4b00; --accent:#1a56db; }
             @media (prefers-color-scheme: dark) {
               :root { --bg:#16181b; --fg:#e8e8e8; --muted:#a0a4a8; --line:#33373c; --soft:#1f2226; --warn-bg:#3a2a12; --warn-fg:#ffc66d; --accent:#7aa7ff; }
@@ -65,11 +65,16 @@ final class HtmlReport {
     }
 
     static String render(AnalysisReport r, List<MemberSummary> summary) {
+        return render(r, summary, null);
+    }
+
+    /** @param process kết quả kiểm tra quy trình cho báo cáo gộp, hoặc {@code null} */
+    static String render(AnalysisReport r, List<MemberSummary> summary, ProcessCommand.Outcome process) {
         StringBuilder h = new StringBuilder(64 * 1024);
         String repoName = Path.of(r.repository()).getFileName().toString();
         h.append("<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n<meta charset=\"utf-8\">\n")
                 .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-                .append("<title>ContribLens · ").append(esc(repoName)).append("</title>\n<style>").append(CSS).append("</style>\n</head>\n<body>\n<main>\n");
+                .append("<title>ContribLens · ").append(esc(repoName)).append("</title>\n<style>").append(CSS).append(process == null ? "" : ProcessHtml.CSS).append("</style>\n</head>\n<body>\n<main>\n");
 
         h.append("<h1>Báo cáo đóng góp: ").append(esc(repoName)).append("</h1>\n");
         h.append("<p class=\"meta\">Nhánh <code>").append(esc(r.branch())).append("</code> tại commit <code>")
@@ -91,6 +96,9 @@ final class HtmlReport {
 
         renderTable(h, r, summary);
         renderAi(h, r);
+        if (process != null) {
+            ProcessHtml.section(h, process.report(), process.webUrl(), true);
+        }
         renderNotes(h, r);
         renderMembers(h, r, summary);
         renderIgnored(h, r);

@@ -34,7 +34,7 @@ public final class Main {
     /** Chạy lệnh và trả về mã thoát: 0 thành công, 1 lỗi khi phân tích, 2 sai cách dùng. */
     static int run(String[] args, PrintStream out, PrintStream err) {
         List<String> list = Arrays.asList(args);
-        if (list.isEmpty() || list.contains("-h") || list.contains("--help")) {
+        if (list.isEmpty() || (list.contains("-h") || list.contains("--help")) && !list.get(0).equals("process")) {
             out.print(CliArgs.USAGE);
             return list.isEmpty() ? 2 : 0;
         }
@@ -42,8 +42,18 @@ public final class Main {
             out.println("contriblens " + VERSION + " (thuật toán " + AnalysisReport.ALGORITHM_VERSION + ")");
             return 0;
         }
+        if (list.get(0).equals("process")) {
+            if (list.contains("-h") || list.contains("--help")) {
+                out.print(ProcessCommand.USAGE);
+                return 0;
+            }
+            return ProcessCommand.process(list.subList(1, list.size()), out, err);
+        }
+        if (list.get(0).equals("policy")) {
+            return ProcessCommand.policy(list.subList(1, list.size()), out, err);
+        }
         if (!list.get(0).equals("analyze")) {
-            err.println("Lệnh không hợp lệ: " + list.get(0) + ". Hiện chỉ có lệnh analyze.");
+            err.println("Lệnh không hợp lệ: " + list.get(0) + ". Có các lệnh analyze, process, policy.");
             err.print(CliArgs.USAGE);
             return 2;
         }
@@ -79,12 +89,18 @@ public final class Main {
             out.println("Đang phân tích " + a.repo().toAbsolutePath().normalize() + " ...");
             AnalysisReport report = new Analyzer(options).analyze(a.repo());
             List<MemberSummary> summary = MemberSummary.of(report);
+            ProcessCommand.Outcome process = null;
+            if (a.withProcess()) {
+                out.println("Đang kiểm tra quy trình ...");
+                process = ProcessCommand.check(a.repo(), a.branch(), a.policy(), aliases, a.mergeByName(),
+                        () -> ProcessCommand.points(report));
+            }
 
             Files.createDirectories(a.out());
             Path json = a.out().resolve("report.json");
             Path html = a.out().resolve("report.html");
-            JsonReport.write(report, summary, json);
-            Files.writeString(html, HtmlReport.render(report, summary), StandardCharsets.UTF_8);
+            JsonReport.write(report, summary, process == null ? null : process.report(), json);
+            Files.writeString(html, HtmlReport.render(report, summary, process), StandardCharsets.UTF_8);
 
             out.println("Nhánh " + report.branch() + " (commit " + report.head().substring(0, 7) + ").");
             for (String note : report.notes()) {
@@ -93,10 +109,17 @@ public final class Main {
                 }
             }
             printSummary(report, summary, out);
+            if (process != null) {
+                out.println();
+                ProcessCommand.print(process.report(), out);
+            }
             out.printf(Locale.ROOT, "%nXong sau %.1f giây.%n", (System.nanoTime() - start) / 1e9);
             out.println("  " + html.toAbsolutePath().normalize());
             out.println("  " + json.toAbsolutePath().normalize());
             return 0;
+        } catch (ProcessCommand.PolicyException e) {
+            err.println(e.getMessage());
+            return 2;
         } catch (IOException | RuntimeException e) {
             err.println("Phân tích lỗi: " + e.getMessage());
             return 1;

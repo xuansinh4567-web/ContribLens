@@ -11,10 +11,12 @@ import java.util.List;
 /** Tham số của lệnh {@code analyze}. */
 record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant since, Instant until,
                boolean refactorings, boolean blame, boolean mergeByName, String branch, boolean quiet,
-               boolean cache) {
+               boolean cache, boolean withProcess, Path policy) {
 
     static final String USAGE = """
             Cách dùng: contriblens analyze <thư mục repo> [tùy chọn]
+                       contriblens process <thư mục repo> [tùy chọn]   (xem contriblens process --help)
+                       contriblens policy init | check
 
             Tùy chọn:
               --branch <nhánh>      nhánh cần phân tích (mặc định: nhánh mặc định của remote,
@@ -30,6 +32,8 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
               --no-name-merge       không tự gộp các danh tính trùng tên
               --no-cache            không dùng và không lưu kết quả của lần chạy trước
                                     (mặc định lưu ở ~/.contriblens/cache, lần chạy sau nhanh hơn)
+              --with-process        kiểm tra thêm quy trình làm việc theo policy (xem contriblens process --help)
+              --policy <file>       file quy tắc cho --with-process (mặc định: lịch sử .contriblens.yml trong repo)
               --quiet               không in tiến độ
               -h, --help            in hướng dẫn này
               --version             in phiên bản
@@ -48,6 +52,8 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
         String branch = null;
         boolean quiet = false;
         boolean cache = true;
+        boolean withProcess = false;
+        Path policy = null;
         for (int i = 0; i < args.size(); i++) {
             String a = args.get(i);
             switch (a) {
@@ -62,6 +68,8 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
                 case "--branch" -> branch = value(args, ++i, a);
                 case "--quiet" -> quiet = true;
                 case "--no-cache" -> cache = false;
+                case "--with-process" -> withProcess = true;
+                case "--policy" -> policy = Path.of(value(args, ++i, a));
                 default -> {
                     if (a.startsWith("-")) {
                         throw new IllegalArgumentException("Tùy chọn không hợp lệ: " + a);
@@ -80,7 +88,7 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
             throw new IllegalArgumentException("--since phải trước --until");
         }
         return new CliArgs(repo, out, aliases, List.copyOf(ignore), since, until, refactorings, blame, mergeByName,
-                branch, quiet, cache);
+                branch, quiet, cache, withProcess || policy != null, policy);
     }
 
     private static String value(List<String> args, int i, String option) {

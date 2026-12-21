@@ -14,7 +14,9 @@ import java.util.List;
 final class JsonReport {
 
     /** Gốc của file JSON. */
-    record Document(String tool, String toolVersion, List<MemberSummary> summary, AnalysisReport report) {
+    record Document(String tool, String toolVersion, List<MemberSummary> summary, AnalysisReport report,
+                    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                    com.contriblens.process.ProcessReport process) {
     }
 
     static final ObjectMapper MAPPER = new ObjectMapper()
@@ -26,6 +28,11 @@ final class JsonReport {
     }
 
     static void write(AnalysisReport report, List<MemberSummary> summary, Path file) throws IOException {
-        MAPPER.writeValue(file.toFile(), new Document("contriblens", Main.VERSION, summary, report));
+        write(report, summary, null, file);
+    }
+
+    static void write(AnalysisReport report, List<MemberSummary> summary, com.contriblens.process.ProcessReport process,
+                      Path file) throws IOException {
+        MAPPER.writeValue(file.toFile(), new Document("contriblens", Main.VERSION, summary, report, process));
     }
 }

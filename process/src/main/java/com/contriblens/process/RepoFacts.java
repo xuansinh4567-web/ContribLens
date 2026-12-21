@@ -386,6 +386,21 @@ public final class RepoFacts implements AutoCloseable {
         return out;
     }
 
+    /**
+     * Địa chỉ web của repo trên GitHub, lấy từ {@code remote.origin.url} (vd. {@code https://github.com/nhom/do-an}),
+     * để báo cáo dẫn link tới từng commit; rỗng với remote khác hoặc không có remote.
+     */
+    public Optional<String> webUrl() {
+        String url = repo.getConfig().getString("remote", "origin", "url");
+        if (url == null) {
+            return Optional.empty();
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^(?:https?://(?:[^@/]+@)?|ssh://git@|git@)github\\.com[:/]([^/\\s]+)/([^/\\s]+?)(?:\\.git)?/?$")
+                .matcher(url.strip());
+        return m.matches() ? Optional.of("https://github.com/" + m.group(1) + "/" + m.group(2)) : Optional.empty();
+    }
+
     /** Kích thước nội dung (byte). */
     public long size(String blob) {
         try {
