@@ -1,5 +1,7 @@
 package com.contriblens.process;
 
+import com.contriblens.process.rules.MessageRules;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +14,9 @@ public final class Rules {
 
     public static Map<String, Rule> all() {
         Map<String, Rule> m = new LinkedHashMap<>();
-        for (Rule r : List.<Rule>of()) {
+        for (Rule r : List.<Rule>of(
+                new MessageRules.Format(), new MessageRules.Vague(), new MessageRules.Language(),
+                new MessageRules.ReferencesIssue())) {
             m.put(r.type(), r);
         }
         return m;

@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 
 /** Dựng repo thử bằng JGit: commit với tác giả, người commit và thời điểm chỉ định; tạo nhánh; merge không fast-forward. */
-final class TestGit implements AutoCloseable {
+public final class TestGit implements AutoCloseable {
 
     final Path dir;
     final Git git;
@@ -23,7 +23,7 @@ final class TestGit implements AutoCloseable {
         this.git = git;
     }
 
-    static TestGit init(Path dir) throws Exception {
+    public static TestGit init(Path dir) throws Exception {
         return new TestGit(dir, Git.init().setDirectory(dir.toFile()).setInitialBranch("main").call());
     }
 
@@ -34,19 +34,19 @@ final class TestGit implements AutoCloseable {
     }
 
     /** Thời điểm cho commit tiếp theo. */
-    TestGit at(String iso) {
+    public TestGit at(String iso) {
         clock = Instant.parse(iso);
         return this;
     }
 
     /** Người commit khác tác giả cho commit tiếp theo, vd. khi rebase. */
-    TestGit committer(String nameEmail, String iso) {
+    public TestGit committer(String nameEmail, String iso) {
         committer = who(nameEmail, Instant.parse(iso));
         return this;
     }
 
     /** Commit; {@code files} là cặp đường dẫn, nội dung (nội dung {@code null} để xóa file). */
-    String commit(String author, String message, String... files) throws Exception {
+    public String commit(String author, String message, String... files) throws Exception {
         for (int i = 0; i < files.length; i += 2) {
             Path f = dir.resolve(files[i]);
             if (files[i + 1] == null) {
@@ -67,22 +67,22 @@ final class TestGit implements AutoCloseable {
         return sha;
     }
 
-    void branch(String name) throws Exception {
+    public void branch(String name) throws Exception {
         git.checkout().setCreateBranch(true).setName(name).call();
     }
 
-    void checkout(String name) throws Exception {
+    public void checkout(String name) throws Exception {
         git.checkout().setName(name).call();
     }
 
     /** Merge nhánh {@code name} vào nhánh hiện tại, luôn tạo merge commit. */
-    String merge(String author, String name, String message) throws Exception {
+    public String merge(String author, String name, String message) throws Exception {
         git.merge().include(git.getRepository().exactRef("refs/heads/" + name))
                 .setFastForward(MergeCommand.FastForwardMode.NO_FF).setCommit(false).call();
         return commit(author, message);
     }
 
-    void deleteBranch(String name) throws Exception {
+    public void deleteBranch(String name) throws Exception {
         git.branchDelete().setBranchNames(name).setForce(true).call();
     }
 
