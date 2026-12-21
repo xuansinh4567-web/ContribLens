@@ -2,6 +2,7 @@ package com.contriblens.process;
 
 import com.contriblens.process.rules.BranchRules;
 import com.contriblens.process.rules.ContentRules;
+import com.contriblens.process.rules.HygieneRules;
 import com.contriblens.process.rules.MessageRules;
 import com.contriblens.process.rules.ProtectedBranchRules;
 import com.contriblens.process.rules.SecretRule;
@@ -25,7 +26,8 @@ public final class Rules {
                 new ProtectedBranchRules.NoDirectCommit(), new ProtectedBranchRules.MergePolicy(),
                 new ProtectedBranchRules.SyncMerge(), new ProtectedBranchRules.WipOnProtected(),
                 new ContentRules.Size(), new ContentRules.MixedConcerns(), new ContentRules.ForbiddenPath(),
-                new ContentRules.LargeBinary(), new SecretRule())) {
+                new ContentRules.LargeBinary(), new SecretRule(),
+                new HygieneRules.Timestamp(), new HygieneRules.Identity())) {
             m.put(r.type(), r);
         }
         return m;
