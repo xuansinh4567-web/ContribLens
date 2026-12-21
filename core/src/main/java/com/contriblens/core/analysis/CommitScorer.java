@@ -579,19 +579,22 @@ final class CommitScorer {
     private Contribution points(Map<UnitKind, Integer> counts, boolean test) {
         double code = 0;
         double ui = 0;
+        double data = 0;
         for (var e : counts.entrySet()) {
             if (e.getKey() == UnitKind.JAVADOC) {
                 continue;
             }
             double points = weights.of(e.getKey()) * e.getValue();
-            if (e.getKey().ui() && !test) {
+            if (e.getKey() == UnitKind.DATA && !test) {
+                data += points;
+            } else if (e.getKey().ui() && !test) {
                 ui += points;
             } else {
                 code += points;
             }
         }
         double docs = weights.javadoc() * counts.getOrDefault(UnitKind.JAVADOC, 0);
-        return test ? new Contribution(0, code, docs, 0) : new Contribution(code, 0, docs, ui);
+        return test ? new Contribution(0, code, docs, 0) : new Contribution(code, 0, docs, ui, data, 0);
     }
 
     /** Điểm của phần thêm, cộng phần bị xóa nhân hệ số xóa; toàn bộ phần bị xóa được ghi vào Dọn dẹp. */
@@ -633,15 +636,16 @@ final class CommitScorer {
 
     /** Điểm của {@code lines} dòng code (hoặc cấu hình, tài liệu) và {@code data} dòng dữ liệu trong file loại {@code kind}. */
     private Contribution byLines(FileKind kind, String path, int lines, int data) {
-        double code = weights.otherCodeLine() * lines + weights.data() * data;
+        double code = weights.otherCodeLine() * lines;
+        double rows = weights.data() * data;
         return switch (kind) {
             case JAVA, OTHER_CODE -> stylesheet(path)
                     ? new Contribution(0, 0, 0, weights.style() * lines)
-                    : new Contribution(code, 0, 0, 0);
-            case JAVA_TEST, OTHER_TEST -> new Contribution(0, code, 0, 0);
+                    : new Contribution(code, 0, 0, 0, rows, 0);
+            case JAVA_TEST, OTHER_TEST -> new Contribution(0, code + rows, 0, 0);
             case CONFIG -> new Contribution(weights.configLine() * lines, 0, 0, 0);
             case DOC -> new Contribution(0, 0, weights.docLine() * lines, 0);
-            case DATA -> new Contribution(weights.data() * data, 0, 0, 0);
+            case DATA -> new Contribution(0, 0, 0, 0, rows, 0);
             case IGNORED -> Contribution.ZERO;
         };
     }

@@ -8,6 +8,7 @@ import com.contriblens.core.analysis.FileReport;
 import com.contriblens.core.analysis.MemberReport;
 import com.contriblens.core.analysis.MemberSummary;
 import com.contriblens.core.analysis.Weights;
+import com.contriblens.core.ast.SyntaxLanguage;
 import com.contriblens.core.ast.UnitKind;
 import com.contriblens.core.filter.FileKind;
 import com.contriblens.core.filter.IgnoreReason;
@@ -93,6 +94,7 @@ final class HtmlReport {
         renderNotes(h, r);
         renderMembers(h, r, summary);
         renderIgnored(h, r);
+        renderLanguages(h, r, r.weights());
         renderMethod(h, r.weights());
 
         h.append("</main>\n</body>\n</html>\n");
@@ -102,10 +104,11 @@ final class HtmlReport {
     private static void renderTable(StringBuilder h, AnalysisReport r, List<MemberSummary> summary) {
         h.append("<h2>Tổng quan</h2>\n<table>\n<thead>\n<tr><th></th>")
                 .append("<th class=\"group\" colspan=\"3\">Cách đếm thông thường</th>")
-                .append("<th class=\"group ours\" colspan=\"6\">ContribLens</th><th></th><th></th></tr>\n")
+                .append("<th class=\"group ours\" colspan=\"5\">ContribLens</th><th class=\"group\" colspan=\"3\">Phụ</th><th></th></tr>\n")
                 .append("<tr><th>Thành viên</th><th class=\"num\">Commit</th><th class=\"num\">Dòng</th><th class=\"num\">Blame</th>")
                 .append("<th class=\"num ours\">Khối lượng</th><th class=\"num ours\">Giao diện</th><th class=\"num ours\">Sống sót</th>")
-                .append("<th class=\"num ours\">Kiểm thử</th><th class=\"num ours\">Tài liệu</th><th class=\"num ours\">Dọn dẹp</th><th class=\"num\">Có AI</th><th>Cảnh báo</th></tr>\n</thead>\n<tbody>\n");
+                .append("<th class=\"num ours\">Kiểm thử</th><th class=\"num ours\">Tài liệu</th>")
+                .append("<th class=\"num\">Dữ liệu mẫu</th><th class=\"num\">Dọn dẹp</th><th class=\"num\">Có AI</th><th>Cảnh báo</th></tr>\n</thead>\n<tbody>\n");
         for (MemberSummary s : summary) {
             if (s.bot()) {
                 continue;
@@ -113,7 +116,8 @@ final class HtmlReport {
             h.append("<tr><td><a href=\"#m-").append(anchor(s.id())).append("\">").append(esc(s.name())).append("</a></td>")
                     .append(pct(s.commitsPct(), false)).append(pct(s.linesPct(), false)).append(pct(s.blamePct(), false))
                     .append(pct(s.volumePct(), true)).append(pct(s.uiPct(), true)).append(pct(s.survivalPct(), true))
-                    .append(pct(s.testsPct(), true)).append(pct(s.docsPct(), true)).append(pct(s.cleanupPct(), true)).append(pct(s.aiAssistedPct(), false)).append("<td>");
+                    .append(pct(s.testsPct(), true)).append(pct(s.docsPct(), true))
+                    .append(pct(s.dataPct(), false)).append(pct(s.cleanupPct(), false)).append(pct(s.aiAssistedPct(), false)).append("<td>");
             for (String f : s.flags()) {
                 h.append("<span class=\"warn\">").append(esc(f)).append("</span> ");
             }
@@ -127,11 +131,13 @@ final class HtmlReport {
                 <dl class="small">
                 <dt>Commit, Dòng</dt><dd>Số commit và số dòng thêm/xóa trên mọi file, không lọc gì (như GitHub Insights).</dd>
                 <dt>Blame</dt><dd>Số dòng ở bản cuối mà git blame gán cho người đó, trên mọi file (như RepoSense).</dd>
-                <dt>Khối lượng</dt><dd>Code chính, đếm theo câu lệnh và khai báo trên cây cú pháp (AST), có trọng số. Không tính đổi định dạng, comment, import, file sinh tự động hay thư viện chép vào; đổi tên, di chuyển, chép lại code và revert bị trừ. Thẻ giao diện và cách trình bày được tính riêng ở cột Giao diện.</dd>
+                <dt>Khối lượng</dt><dd>Code chính, đếm theo câu lệnh và khai báo trên cây cú pháp (AST), có trọng số. Không tính đổi định dạng, comment, import, file sinh tự động, thư viện chép vào hay dữ liệu mẫu; đổi tên, di chuyển, chép lại code và revert bị trừ. Thẻ giao diện và cách trình bày được tính riêng ở cột Giao diện.</dd>
                 <dt>Giao diện</dt><dd>Thẻ JSX, thuộc tính trình bày (className, style, sx…) và khai báo CSS, có trọng số thấp hơn logic. Tách riêng để một commit đổi theme không làm phình Khối lượng, nhưng công làm giao diện vẫn được ghi nhận.</dd>
                 <dt>Sống sót</dt><dd>Số dòng code có nghĩa còn ở bản cuối, theo git blame bỏ qua khoảng trắng và theo dấu code di chuyển giữa các file.</dd>
                 <dt>Kiểm thử</dt><dd>Như Khối lượng nhưng cho code test; test không có lời gọi assert gần như không được tính.</dd>
                 <dt>Tài liệu</dt><dd>Javadoc và file tài liệu (README, *.md).</dd>
+                <dt>Phụ</dt><dd>Ba cột để đối chiếu thêm, đọc cùng các cột ContribLens chứ không thay chúng.</dd>
+                <dt>Dữ liệu mẫu</dt><dd>Câu lệnh INSERT trong SQL, file dịch, file dữ liệu JSON/CSV/YAML và giá trị hằng trong object, mảng ở ngoài hàm, có trọng số rất thấp. Tách riêng để một file seed nghìn dòng không làm phình Khối lượng.</dd>
                 <dt>Dọn dẹp</dt><dd>Phần code và dòng bị xóa mà không viết gì thay vào, đo theo cùng trọng số như khi viết mới. Chỉ để đối chiếu: xóa không được cộng điểm ở các cột khác. Xóa file người khác vừa thêm chưa quá 7 ngày không được tính ở đây.</dd>
                 <dt>Có AI</dt><dd>Phần điểm của chính người đó đến từ commit có dấu vết trợ lý AI: AI đứng tên tác giả hay Co-authored-by, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. 0% chỉ có nghĩa là không thấy dấu vết: dấu vết bị tắt hay bị xóa thì không ai biết được.</dd>
                 </dl>
@@ -233,6 +239,7 @@ final class HtmlReport {
                     .append(commits.size()).append(" commit · khối lượng ").append(num(c.volume()))
                     .append(" · giao diện ").append(num(c.ui()))
                     .append(" · kiểm thử ").append(num(c.tests())).append(" · tài liệu ").append(num(c.docs()))
+                    .append(" · dữ liệu mẫu ").append(num(c.data()))
                     .append(" · dọn dẹp ").append(num(c.cleanup()))
                     .append(" · ").append(m.survivingLines()).append(" dòng còn sống</span></summary>\n");
             if (commits.isEmpty()) {
@@ -240,7 +247,7 @@ final class HtmlReport {
                 continue;
             }
             h.append("<table>\n<thead><tr><th>Ngày</th><th>Commit</th><th class=\"num\">Dòng</th>")
-                    .append("<th class=\"num\">Khối lượng</th><th class=\"num\">Giao diện</th><th class=\"num\">Kiểm thử</th><th class=\"num\">Tài liệu</th><th class=\"num\">Dọn dẹp</th></tr></thead>\n<tbody>\n");
+                    .append("<th class=\"num\">Khối lượng</th><th class=\"num\">Giao diện</th><th class=\"num\">Kiểm thử</th><th class=\"num\">Tài liệu</th><th class=\"num\">Dữ liệu mẫu</th><th class=\"num\">Dọn dẹp</th></tr></thead>\n<tbody>\n");
             for (CommitReport commit : commits) {
                 Contribution cc = commit.contribution();
                 h.append("<tr><td class=\"small\">").append(DAY.format(commit.authoredAt())).append("</td><td><code>")
@@ -269,6 +276,7 @@ final class HtmlReport {
                         .append("<td class=\"num\">").append(num(cc.ui())).append("</td>")
                         .append("<td class=\"num\">").append(num(cc.tests())).append("</td>")
                         .append("<td class=\"num\">").append(num(cc.docs())).append("</td>")
+                        .append("<td class=\"num\">").append(num(cc.data())).append("</td>")
                         .append("<td class=\"num\">").append(num(cc.cleanup())).append("</td></tr>\n");
             }
             h.append("</tbody>\n</table>\n</details>\n");
@@ -329,6 +337,83 @@ final class HtmlReport {
                     .append(sample.size() > 5 ? ", …" : "").append("</td></tr>\n");
         }
         h.append("</tbody>\n</table>\n<p class=\"small\">Muốn bỏ qua thêm, dùng <code>--ignore \"mẫu/**\"</code>.</p>\n");
+    }
+
+    /** Ngôn ngữ nào được so sánh trên cây cú pháp, ngôn ngữ nào vẫn đếm dòng, theo các file code đã thay đổi. */
+    private static void renderLanguages(StringBuilder h, AnalysisReport r, Weights w) {
+        Map<String, long[]> rows = new java.util.LinkedHashMap<>();
+        Map<String, java.util.Set<String>> exts = new java.util.HashMap<>();
+        for (CommitReport c : r.commits()) {
+            if (!c.inWindow()) {
+                continue;
+            }
+            for (FileReport f : c.files()) {
+                if (f.kind() == FileKind.JAVA || f.kind() == FileKind.JAVA_TEST
+                        || f.kind() == FileKind.OTHER_CODE || f.kind() == FileKind.OTHER_TEST) {
+                    String lang = language(f.path());
+                    long[] row = rows.computeIfAbsent(lang, k -> new long[3]);
+                    row[0]++;
+                    row[1] += f.linesAdded() + f.linesDeleted();
+                    row[2] += f.parseFailed() ? 1 : 0;
+                    exts.computeIfAbsent(lang, k -> new java.util.TreeSet<>()).add(extension(f.path()));
+                }
+            }
+        }
+        if (rows.isEmpty()) {
+            return;
+        }
+        h.append("<h2>Phân tích thô: cách đo từng ngôn ngữ</h2>\n")
+                .append("<p>Java, JavaScript, TypeScript (kể cả JSX) và CSS được so sánh trên cây cú pháp: đổi định dạng, ")
+                .append("đổi tên hay di chuyển code không được tính. Ngôn ngữ khác chưa có cây cú pháp nên đếm theo dòng có nghĩa ")
+                .append("(bỏ dòng trống và dòng chỉ đổi khoảng trắng), mỗi dòng ").append(num(w.otherCodeLine()))
+                .append(" điểm. Đó là phân tích thô: đổi cách xuống dòng hay chép code ở các file này vẫn có thể làm tăng điểm. ")
+                .append("File cấu hình, tài liệu và dữ liệu luôn đếm theo dòng.</p>\n")
+                .append("<table>\n<thead><tr><th>Ngôn ngữ</th><th>Đuôi file</th><th>Cách đo</th><th class=\"num\">Lần sửa file</th>")
+                .append("<th class=\"num\">Dòng thêm/xóa</th><th class=\"num\">Lỗi cú pháp</th></tr></thead>\n<tbody>\n");
+        rows.entrySet().stream()
+                .sorted(Comparator.comparing((Map.Entry<String, long[]> e) -> !syntax(e.getKey()))
+                        .thenComparing(e -> -e.getValue()[1]))
+                .forEach(e -> h.append("<tr><td>").append(esc(e.getKey())).append("</td><td class=\"small\">")
+                        .append(exts.get(e.getKey()).stream().map(x -> "<code>" + esc(x) + "</code>").collect(Collectors.joining(", ")))
+                        .append("</td><td>").append(syntax(e.getKey()) ? "cây cú pháp"
+                                : e.getKey().equals("SQL") ? "đếm dòng, câu lệnh dữ liệu vào cột Dữ liệu mẫu" : "đếm dòng (thô)")
+                        .append("</td><td class=\"num\">").append(e.getValue()[0])
+                        .append("</td><td class=\"num\">").append(e.getValue()[1])
+                        .append("</td><td class=\"num\">").append(e.getValue()[2] == 0 ? "" : e.getValue()[2])
+                        .append("</td></tr>\n"));
+        h.append("</tbody>\n</table>\n<p class=\"small\">File có cây cú pháp nhưng viết sai cú pháp thì rơi về đếm dòng; ")
+                .append("số lần đó nằm ở cột Lỗi cú pháp.</p>\n");
+    }
+
+    /** Tên ngôn ngữ để gom file: theo bộ phân tích cú pháp nếu có, không thì theo đuôi file. */
+    static String language(String path) {
+        String ext = extension(path);
+        if (ext.equals(".java")) {
+            return "Java";
+        }
+        return SyntaxLanguage.forPath(path).map(l -> switch (l) {
+            case JAVASCRIPT -> "JavaScript";
+            case TYPESCRIPT, TSX -> "TypeScript";
+            case CSS -> "CSS";
+        }).orElse(ext.isEmpty() ? "(không có đuôi)" : LINE_COUNTED.getOrDefault(ext, ext));
+    }
+
+    /** Tên của những ngôn ngữ chưa có cây cú pháp hay gặp trong đồ án; đuôi khác hiện nguyên đuôi. */
+    private static final Map<String, String> LINE_COUNTED = Map.ofEntries(
+            Map.entry(".sql", "SQL"), Map.entry(".html", "HTML"), Map.entry(".htm", "HTML"), Map.entry(".jsp", "JSP"),
+            Map.entry(".scss", "SCSS"), Map.entry(".sass", "Sass"), Map.entry(".less", "Less"), Map.entry(".vue", "Vue"),
+            Map.entry(".py", "Python"), Map.entry(".kt", "Kotlin"), Map.entry(".cs", "C#"), Map.entry(".php", "PHP"),
+            Map.entry(".go", "Go"), Map.entry(".c", "C"), Map.entry(".cpp", "C++"), Map.entry(".sh", "Shell"),
+            Map.entry(".ps1", "PowerShell"), Map.entry(".bat", "Batch"));
+
+    private static boolean syntax(String language) {
+        return List.of("Java", "JavaScript", "TypeScript", "CSS").contains(language);
+    }
+
+    private static String extension(String path) {
+        String name = path.substring(path.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+        int dot = name.lastIndexOf('.');
+        return dot <= 0 ? "" : name.substring(dot);
     }
 
     private static void renderMethod(StringBuilder h, Weights w) {

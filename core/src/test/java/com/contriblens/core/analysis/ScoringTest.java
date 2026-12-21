@@ -181,7 +181,10 @@ class ScoringTest {
             assertEquals(FileKind.DATA, messages.kind());
             assertEquals(Map.of(UnitKind.DATA, 4), messages.units());
             assertFalse(messages.rough());
-            assertEquals(3 * 0.5 + (3 + 4) * 0.05, r.member("an@x.vn").orElseThrow().contribution().volume(), 1e-9);
+            Contribution an = r.member("an@x.vn").orElseThrow().contribution();
+            assertEquals(3 * 0.5, an.volume(), 1e-9, "dữ liệu mẫu không làm phình Khối lượng");
+            assertEquals((3 + 4) * 0.05, an.data(), 1e-9);
+            assertEquals(3 * 0.5 + (3 + 4) * 0.05, an.total(), 1e-9, "dữ liệu mẫu vẫn được tính vào tổng");
         }
     }
 

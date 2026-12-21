@@ -106,15 +106,18 @@ public final class Main {
     private static void printSummary(AnalysisReport r, List<MemberSummary> summary, PrintStream out) {
         long commits = r.commits().stream().filter(c -> c.inWindow() && !c.merge()).count();
         out.printf("%d commit, %d thành viên.%n%n", commits, summary.stream().filter(s -> !s.bot()).count());
-        String header = String.format(Locale.ROOT, "%-24s %7s %7s %7s | %9s %9s %8s %9s %8s %8s | %6s",
-                "Thành viên", "Commit", "Dòng", "Blame", "Khối lượng", "Giao diện", "Sống sót", "Kiểm thử", "Tài liệu", "Dọn dẹp", "Có AI");
+        String usual = String.format(Locale.ROOT, "%-24s %7s %7s %7s", "Thành viên", "Commit", "Dòng", "Blame");
+        String ours = String.format(Locale.ROOT, "%9s %9s %8s %9s %8s", "Khối lượng", "Giao diện", "Sống sót", "Kiểm thử", "Tài liệu");
+        String header = usual + " | " + ours + " | " + String.format(Locale.ROOT, "%8s %8s %6s", "Dữ liệu", "Dọn dẹp", "Có AI");
+        out.printf(Locale.ROOT, "%" + usual.length() + "s | %-" + ours.length() + "s | %s%n", "Cách đếm thông thường", "ContribLens", "Phụ");
         out.println(header);
         out.println("-".repeat(header.length()));
         List<MemberSummary> people = summary.stream().filter(s -> !s.bot()).toList();
         for (MemberSummary s : people.subList(0, Math.min(CONSOLE_ROWS, people.size()))) {
-            out.printf(Locale.ROOT, "%-24s %6.1f%% %6.1f%% %6.1f%% | %8.1f%% %8.1f%% %7.1f%% %8.1f%% %7.1f%% %7.1f%% | %5.1f%%%n",
+            out.printf(Locale.ROOT, "%-24s %6.1f%% %6.1f%% %6.1f%% | %8.1f%% %8.1f%% %7.1f%% %8.1f%% %7.1f%% | %7.1f%% %7.1f%% %5.1f%%%n",
                     truncate(s.name(), 24), s.commitsPct(), s.linesPct(), s.blamePct(),
-                    s.volumePct(), s.uiPct(), s.survivalPct(), s.testsPct(), s.docsPct(), s.cleanupPct(), s.aiAssistedPct());
+                    s.volumePct(), s.uiPct(), s.survivalPct(), s.testsPct(), s.docsPct(),
+                    s.dataPct(), s.cleanupPct(), s.aiAssistedPct());
             for (String f : s.flags()) {
                 out.println("  ! " + f);
             }

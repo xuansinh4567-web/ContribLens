@@ -15,6 +15,7 @@ import java.util.List;
  * @param survivalPct ContribLens: dòng code còn sống ở HEAD
  * @param testsPct ContribLens: kiểm thử
  * @param docsPct ContribLens: tài liệu
+ * @param dataPct ContribLens: dữ liệu mẫu (SQL INSERT, file dịch, file dữ liệu)
  * @param cleanupPct ContribLens: dọn dẹp, phần code và dòng bị xóa mà không viết gì thay vào (không tính điểm)
  * @param aiAssistedPct phần trăm điểm của chính người này đến từ commit có dấu vết trợ lý AI;
  *                      0 không có nghĩa là không dùng AI, chỉ là không thấy dấu vết
@@ -22,7 +23,7 @@ import java.util.List;
  */
 public record MemberSummary(String id, String name, boolean bot, double commitsPct, double linesPct, double blamePct,
                             double volumePct, double uiPct, double survivalPct, double testsPct, double docsPct,
-                            double cleanupPct, double aiAssistedPct, List<String> flags) {
+                            double dataPct, double cleanupPct, double aiAssistedPct, List<String> flags) {
 
     /**
      * Tỉ lệ giữa phần trăm theo dòng và phần trăm khối lượng cộng giao diện và dọn dẹp từ đó trở lên thì gắn cờ nghi
@@ -52,6 +53,7 @@ public record MemberSummary(String id, String name, boolean bot, double commitsP
                     r.share(m, x -> x.survivingLines()),
                     r.share(m, x -> x.contribution().tests()),
                     r.share(m, x -> x.contribution().docs()),
+                    r.share(m, x -> x.contribution().data()),
                     r.share(m, x -> x.contribution().cleanup()),
                     m.contribution().total() <= 0 ? 0 : 100.0 * m.aiAssisted().total() / m.contribution().total(),
                     List.copyOf(flags)));
