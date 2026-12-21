@@ -141,14 +141,14 @@ public final class ProcessChecker {
     private static RuleContext context(RepoFacts facts, Policy p, IdentityResolver resolver,
                                        java.util.function.Predicate<Instant> window) {
         java.util.function.Predicate<Instant> effective = t -> p.effectiveFrom() == null || !t.isBefore(p.effectiveFrom());
-        List<Commit> commits = facts.commits().stream()
-                .filter(c -> window.test(c.authoredAt()) && effective.test(c.authoredAt())).toList();
+        java.util.function.Predicate<Instant> both = window.and(effective);
+        List<Commit> commits = facts.commits().stream().filter(c -> both.test(c.authoredAt())).toList();
         List<Branch> branches = facts.branches().stream().filter(b -> {
             Instant t = b.merged() ? facts.commit(b.mergeCommit()).map(Commit::authoredAt).orElse(null)
                     : b.last().map(Commit::authoredAt).orElse(null);
-            return t != null && window.test(t) && effective.test(t);
+            return t != null && both.test(t);
         }).toList();
-        return new RuleContext(facts, p, resolver::resolve, commits, branches);
+        return new RuleContext(facts, p, resolver::resolve, commits, branches, both);
     }
 
     /** Miễn trừ của phiên bản đã sinh ra vi phạm hoặc của phiên bản mới nhất (miễn trừ thường được thêm sau). */

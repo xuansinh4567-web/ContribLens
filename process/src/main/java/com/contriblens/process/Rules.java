@@ -2,6 +2,7 @@ package com.contriblens.process;
 
 import com.contriblens.process.rules.BranchRules;
 import com.contriblens.process.rules.MessageRules;
+import com.contriblens.process.rules.ProtectedBranchRules;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,7 +19,9 @@ public final class Rules {
         for (Rule r : List.<Rule>of(
                 new MessageRules.Format(), new MessageRules.Vague(), new MessageRules.Language(),
                 new MessageRules.ReferencesIssue(),
-                new BranchRules.Name(), new BranchRules.NameLength(), new BranchRules.Stale(), new BranchRules.Lifetime())) {
+                new BranchRules.Name(), new BranchRules.NameLength(), new BranchRules.Stale(), new BranchRules.Lifetime(),
+                new ProtectedBranchRules.NoDirectCommit(), new ProtectedBranchRules.MergePolicy(),
+                new ProtectedBranchRules.SyncMerge(), new ProtectedBranchRules.WipOnProtected())) {
             m.put(r.type(), r);
         }
         return m;

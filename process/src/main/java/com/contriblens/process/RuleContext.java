@@ -22,9 +22,11 @@ public final class RuleContext {
     private final Function<Person, Member> members;
     private final List<Commit> commits;
     private final List<Branch> branches;
+    private final java.util.function.Predicate<Instant> window;
 
     RuleContext(RepoFacts facts, Policy policy, Function<Person, Member> members, List<Commit> commits,
-                List<Branch> branches) {
+                List<Branch> branches, java.util.function.Predicate<Instant> window) {
+        this.window = window;
         this.facts = facts;
         this.policy = policy;
         this.members = members;
@@ -66,6 +68,14 @@ public final class RuleContext {
             }
         }
         return false;
+    }
+
+    /**
+     * Commit có thuộc khoảng hiệu lực (phiên bản policy và {@code effective_from}) không; dùng cho commit lấy ngoài
+     * {@link #commits()}, vd. từ {@link RepoFacts#firstParentCommits(String)}.
+     */
+    public boolean inWindow(Commit c) {
+        return window.test(c.authoredAt());
     }
 
     /** Nhánh được bảo vệ mà quy tắc áp dụng: tham số {@code branches} nếu có, không thì của policy. */

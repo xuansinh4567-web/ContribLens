@@ -196,15 +196,7 @@ public final class RepoFacts implements AutoCloseable {
                 walk.markUninteresting(walk.parseCommit(ObjectId.fromString(targetCommit)));
                 List<Commit> own = new ArrayList<>();
                 for (RevCommit rc : walk) {
-                    List<String> parents = new ArrayList<>();
-                    for (RevCommit p : rc.getParents()) {
-                        parents.add(p.name());
-                    }
-                    own.add(new Commit(rc.name(),
-                            new Person(rc.getAuthorIdent().getName(), rc.getAuthorIdent().getEmailAddress()),
-                            rc.getAuthorIdent().getWhenAsInstant(),
-                            new Person(rc.getCommitterIdent().getName(), rc.getCommitterIdent().getEmailAddress()),
-                            rc.getCommitterIdent().getWhenAsInstant(), parents, rc.getFullMessage(), List.of()));
+                    own.add(metadata(rc));
                 }
                 own.sort(Comparator.comparing(Commit::authoredAt).thenComparing(Commit::sha));
                 result.add(new Branch(e.getKey(), true, e.getValue(), null, List.copyOf(own)));
@@ -325,6 +317,49 @@ public final class RepoFacts implements AutoCloseable {
             fpSet = new HashSet<>(firstParent);
         }
         return fpSet;
+    }
+
+    /**
+     * Các commit trên đường first-parent của một nhánh (cũ trước), tìm theo ref local rồi {@code origin/<tên>}. Nhánh
+     * được xét trả về chính đường của nó; nhánh không có ref trả về rỗng.
+     */
+    public List<Commit> firstParentCommits(String branch) {
+        if (branch.equals(target)) {
+            return firstParent.stream().map(bySha::get).filter(java.util.Objects::nonNull).toList();
+        }
+        try {
+            Ref r = repo.exactRef("refs/heads/" + branch);
+            if (r == null) {
+                r = repo.exactRef("refs/remotes/origin/" + branch);
+            }
+            String tip = r == null ? null : tip(repo, r);
+            if (tip == null) {
+                return List.of();
+            }
+            List<Commit> out = new ArrayList<>();
+            try (RevWalk walk = new RevWalk(repo)) {
+                for (RevCommit rc = walk.parseCommit(ObjectId.fromString(tip)); rc != null; ) {
+                    Commit known = bySha.get(rc.name());
+                    out.add(known != null ? known : metadata(rc));
+                    rc = rc.getParentCount() == 0 ? null : walk.parseCommit(rc.getParent(0));
+                }
+            }
+            java.util.Collections.reverse(out);
+            return List.copyOf(out);
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    private static Commit metadata(RevCommit rc) {
+        List<String> parents = new ArrayList<>();
+        for (RevCommit p : rc.getParents()) {
+            parents.add(p.name());
+        }
+        return new Commit(rc.name(), new Person(rc.getAuthorIdent().getName(), rc.getAuthorIdent().getEmailAddress()),
+                rc.getAuthorIdent().getWhenAsInstant(),
+                new Person(rc.getCommitterIdent().getName(), rc.getCommitterIdent().getEmailAddress()),
+                rc.getCommitterIdent().getWhenAsInstant(), parents, rc.getFullMessage(), List.of());
     }
 
     /** Kích thước nội dung (byte). */
