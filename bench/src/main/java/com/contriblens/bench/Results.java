@@ -1,0 +1,81 @@
+package com.contriblens.bench;
+
+import com.contriblens.bench.Benchmark.Method;
+import com.contriblens.bench.Benchmark.Run;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+
+/** Ghi kết quả ra {@code <nhãn>.json} cho công cụ khác và {@code <nhãn>.md} để đọc. */
+final class Results {
+
+    /** Chiêu 1–11 dùng để kiểm tra giả thuyết H1; chiêu 12 (code chết) là giới hạn chung, không tính. */
+    static final int H1_LAST_TACTIC = 11;
+
+    record Document(String label, String description, String commit, int commits, int people, List<Run> runs) {
+    }
+
+    private Results() {
+    }
+
+    static void write(Path out, Document d) throws IOException {
+        Files.createDirectories(out);
+        new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT)
+                .writeValue(out.resolve(d.label() + ".json").toFile(), d);
+        Files.writeString(out.resolve(d.label() + ".md"), markdown(d), StandardCharsets.UTF_8);
+    }
+
+    static String markdown(Document d) {
+        StringBuilder b = new StringBuilder();
+        b.append("# Benchmark chống thổi phồng: ").append(d.label()).append("\n\n");
+        b.append(d.description()).append(", commit `").append(d.commit(), 0, 7).append("`: ")
+                .append(d.commits()).append(" commit, ").append(d.people()).append(" thành viên thật.\n\n");
+        if (!d.runs().isEmpty()) {
+            b.append("Mỗi ô là phần trăm đóng góp Mallory \"kiếm\" được khi chỉ dùng một chiêu. Mallory không làm gì có ích, ")
+                    .append("nên con số đúng là 0%.\n\n");
+            table(b, d.runs(), r -> r.mallory(), v -> String.format(Locale.ROOT, "%.1f%%", v), true);
+            b.append("\n## Thứ hạng thành viên thật\n\nKendall τ giữa thứ hạng các thành viên thật trước và sau khi Mallory xuất hiện; ")
+                    .append("1 là thứ hạng giữ nguyên.\n\n");
+            table(b, d.runs(), r -> r.tau(), v -> String.format(Locale.ROOT, "%.3f", v), false);
+        }
+        return b.toString();
+    }
+
+    private static void table(StringBuilder b, List<Run> runs, Function<Run, java.util.Map<Method, Double>> values,
+                              Function<Double, String> format, boolean average) {
+        b.append("| # | Chiêu | Commit của Mallory |");
+        for (Method m : Method.values()) {
+            b.append(' ').append(m.label).append(" |");
+        }
+        b.append("\n|---|---|---|");
+        b.append("---|".repeat(Method.values().length)).append('\n');
+        for (Run r : runs) {
+            b.append("| ").append(r.tactic()).append(" | ").append(r.name()).append(" | ");
+            if (!r.applied()) {
+                b.append("không áp dụng |").append(" |".repeat(Method.values().length)).append('\n');
+                continue;
+            }
+            b.append(r.malloryCommits()).append(" |");
+            for (Method m : Method.values()) {
+                b.append(' ').append(format.apply(values.apply(r).get(m))).append(" |");
+            }
+            b.append('\n');
+        }
+        List<Run> h1 = runs.stream().filter(r -> r.applied() && r.tactic() <= H1_LAST_TACTIC).toList();
+        if (average && !h1.isEmpty()) {
+            b.append("| | **Trung bình chiêu 1–").append(H1_LAST_TACTIC).append("** | |");
+            for (Method m : Method.values()) {
+                double avg = h1.stream().mapToDouble(r -> values.apply(r).get(m)).average().orElse(0);
+                b.append(" **").append(format.apply(avg)).append("** |");
+            }
+            b.append('\n');
+        }
+    }
+}

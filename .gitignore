@@ -16,3 +16,4 @@ Thumbs.db
 # Kết quả chạy thử cục bộ (repo clone về để phân tích, file tạm)
 work/
 *.log
+bench-results/
