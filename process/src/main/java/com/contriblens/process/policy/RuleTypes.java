@@ -27,11 +27,11 @@ public final class RuleTypes {
     static {
         add("branch-name", Subject.BRANCH, "Tên nhánh theo mẫu",
                 required("pattern", Kind.REGEX),
-                optional("exempt", Kind.GLOBS, List.of("HEAD", "dependabot/*", "renovate/*")));
+                optional("exempt", Kind.GLOBS, List.of("HEAD", "dependabot/**", "renovate/**")));
         add("branch-name-length", Subject.BRANCH, "Độ dài tên nhánh",
                 range("min", Kind.INT, 3, 1, 100),
                 range("max", Kind.INT, 60, 5, 250),
-                optional("exempt", Kind.GLOBS, List.of("HEAD", "dependabot/*", "renovate/*")));
+                optional("exempt", Kind.GLOBS, List.of("HEAD", "dependabot/**", "renovate/**")));
         add("commit-message-format", Subject.COMMIT, "Commit message theo Conventional Commits",
                 oneOf("style", Kind.STRING, false, "conventional", List.of("conventional")),
                 optional("types", Kind.STRINGS, CONVENTIONAL_TYPES),
