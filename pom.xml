@@ -13,6 +13,7 @@
     <description>Đo đóng góp thật của từng thành viên trong đồ án nhóm phần mềm</description>
 
     <modules>
+        <module>forge</module>
         <module>core</module>
         <module>process</module>
         <module>cli</module>
@@ -47,6 +48,11 @@
             <dependency>
                 <groupId>com.contriblens</groupId>
                 <artifactId>contriblens-process</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.contriblens</groupId>
+                <artifactId>contriblens-forge</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
