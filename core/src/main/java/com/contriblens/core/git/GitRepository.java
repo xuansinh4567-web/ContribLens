@@ -127,19 +127,51 @@ public final class GitRepository implements AutoCloseable {
             walk.sort(RevSort.TOPO);
             walk.sort(RevSort.REVERSE, true);
             for (RevCommit c : walk) {
-                List<String> parents = new ArrayList<>();
-                for (RevCommit p : c.getParents()) {
-                    parents.add(p.name());
-                }
-                List<FileChange> changes = c.getParentCount() > 1
-                        ? List.of()
-                        : diff(df, c.getParentCount() == 0 ? null : walk.parseCommit(c.getParent(0)), c);
-                result.add(new CommitInfo(c.name(),
-                        new Person(c.getAuthorIdent().getName(), c.getAuthorIdent().getEmailAddress()),
-                        c.getAuthorIdent().getWhenAsInstant(), parents, c.getFullMessage(), changes));
+                result.add(info(walk, df, c));
             }
         }
         return result;
+    }
+
+    /**
+     * Một commit bất kỳ có trong kho, kể cả commit không nằm trên nhánh đang xét (vd. commit gốc của một pull request
+     * bị squash, khi nhánh của nó chưa bị xóa). Rỗng nếu kho không có commit này.
+     */
+    public java.util.Optional<CommitInfo> commit(String sha) throws IOException {
+        ObjectId id;
+        try {
+            id = ObjectId.fromString(sha);
+        } catch (IllegalArgumentException e) {
+            return java.util.Optional.empty();
+        }
+        if (!repo.getObjectDatabase().has(id)) {
+            return java.util.Optional.empty();
+        }
+        try (RevWalk walk = new RevWalk(repo);
+             DiffFormatter df = new DiffFormatter(DisabledOutputStream.INSTANCE)) {
+            df.setRepository(repo);
+            df.setDiffComparator(RawTextComparator.DEFAULT);
+            df.setDetectRenames(true);
+            RevCommit c;
+            try {
+                c = walk.parseCommit(id);
+            } catch (org.eclipse.jgit.errors.IncorrectObjectTypeException e) {
+                return java.util.Optional.empty();
+            }
+            return java.util.Optional.of(info(walk, df, c));
+        }
+    }
+
+    private CommitInfo info(RevWalk walk, DiffFormatter df, RevCommit c) throws IOException {
+        List<String> parents = new ArrayList<>();
+        for (RevCommit p : c.getParents()) {
+            parents.add(p.name());
+        }
+        List<FileChange> changes = c.getParentCount() > 1
+                ? List.of()
+                : diff(df, c.getParentCount() == 0 ? null : walk.parseCommit(c.getParent(0)), c);
+        return new CommitInfo(c.name(), new Person(c.getAuthorIdent().getName(), c.getAuthorIdent().getEmailAddress()),
+                c.getAuthorIdent().getWhenAsInstant(), parents, c.getFullMessage(), changes);
     }
 
     private List<FileChange> diff(DiffFormatter df, RevCommit parent, RevCommit commit) throws IOException {

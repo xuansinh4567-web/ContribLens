@@ -1,7 +1,9 @@
 package com.contriblens.core.analysis;
 
 import com.contriblens.core.filter.FileClassifier;
+import com.contriblens.core.filter.FileKind;
 import com.contriblens.core.git.CommitInfo;
+import com.contriblens.core.git.FileChange;
 import com.contriblens.core.git.GitBlame;
 import com.contriblens.core.git.GitRepository;
 import com.contriblens.core.git.Person;
@@ -18,8 +20,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -60,6 +66,36 @@ public final class Analyzer {
                 people.add(c.author());
                 people.addAll(CoAuthors.parse(c.message()));
             }
+            Map<String, List<CommitInfo>> squashOriginals = new HashMap<>();
+            int squashMissing = 0;
+            Set<String> squashCommits = new HashSet<>();
+            for (CommitInfo c : history) {
+                if (!c.isMerge() && SQUASH.matcher(c.subject()).find()) {
+                    squashCommits.add(c.sha());
+                }
+            }
+            for (Map.Entry<String, List<String>> e : new java.util.TreeMap<>(options.squashMerges()).entrySet()) {
+                if (!squashCommits.contains(e.getKey()) || e.getValue().size() < 2) {
+                    continue;
+                }
+                List<CommitInfo> originals = new ArrayList<>();
+                int found = 0;
+                for (String sha : e.getValue()) {
+                    java.util.Optional<CommitInfo> o = repo.commit(sha);
+                    if (o.isPresent()) {
+                        found++;
+                        if (!o.get().isMerge()) {
+                            originals.add(o.get());
+                        }
+                    }
+                }
+                if (found < e.getValue().size()) {
+                    squashMissing++;
+                    continue;
+                }
+                squashOriginals.put(e.getKey(), originals);
+                originals.forEach(o -> people.add(o.author()));
+            }
             IdentityResolver identities = IdentityResolver.build(people, options.aliases(), options.mergeByName());
             notes.addAll(identities.notes());
             FileClassifier classifier = new FileClassifier(options.ignoreGlobs());
@@ -73,6 +109,7 @@ public final class Analyzer {
                     options.refactorings() ? RefactoringDetector::new : null, FileMoves.find(history, repo, classifier),
                     cache);
             List<CommitReport> commits = new ArrayList<>();
+            int squashSplit = 0;
             AiConfigHistory aiConfig = new AiConfigHistory(repo);
             progress.start("Chấm điểm từng commit", history.size());
             // ForkJoinPool: trong một commit, các file được diff song song trên cùng nhóm luồng (parallelStream), và luồng
@@ -97,9 +134,15 @@ public final class Analyzer {
                 List<String> agents = List.copyOf(AiAgents.inCommit(c.author(), coPeople, c.message()));
 
                 CommitScorer.Scored scored = scorer.finish(prepared, author.id());
+                List<String> reasons = new ArrayList<>(scored.reasons());
+                Map<String, Double> shares = squashOriginals.containsKey(c.sha())
+                        ? squashShares(squashOriginals.get(c.sha()), author, identities, classifier, reasons) : Map.of();
+                if (!shares.isEmpty()) {
+                    squashSplit++;
+                }
                 commits.add(new CommitReport(c.sha(), author.id(), coAuthors, c.authoredAt(), c.subject(),
                         c.isMerge(), options.inWindow(c.authoredAt()), scored.files(), scored.contribution(),
-                        scored.reasons(), scored.refactorings(), agents));
+                        reasons, scored.refactorings(), agents, shares));
                 aiConfig.add(c, author.id());
             }
             } finally {
@@ -127,12 +170,11 @@ public final class Analyzer {
                         b[0]++;
                         b[1] += report.linesChanged();
                     }
-                    List<String> credited = report.creditedIds();
-                    Contribution share = report.contribution().times(1.0 / credited.size());
-                    for (String id : credited) {
-                        contributions.merge(id, share, Contribution::plus);
+                    for (Map.Entry<String, Double> e : report.creditShares().entrySet()) {
+                        Contribution share = report.contribution().times(e.getValue());
+                        contributions.merge(e.getKey(), share, Contribution::plus);
                         if (!report.aiAgents().isEmpty()) {
-                            aiAssisted.merge(id, share, Contribution::plus);
+                            aiAssisted.merge(e.getKey(), share, Contribution::plus);
                         }
                     }
                 }
@@ -187,6 +229,14 @@ public final class Analyzer {
                 t = lap(timings, "Ghi bộ nhớ đệm", t, Progress.NONE);
             }
 
+            if (squashSplit > 0) {
+                notes.add("Chia điểm " + squashSplit + " commit squash theo số dòng mỗi người viết trong các commit gốc của "
+                        + "pull request.");
+            }
+            if (squashMissing > 0) {
+                notes.add(squashMissing + " commit squash không còn đủ commit gốc trong repo (nhánh đã xóa hoặc chưa fetch): "
+                        + "điểm vẫn chia đều cho tác giả và các Co-authored-by.");
+            }
             List<MemberReport> members = new ArrayList<>();
             for (var e : identities.identities().entrySet()) {
                 long[] b = baseline.getOrDefault(e.getKey().id(), new long[3]);
@@ -234,6 +284,49 @@ public final class Analyzer {
     static final int THREADS = Math.max(1, Integer.getInteger("contriblens.threads", Runtime.getRuntime().availableProcessors()));
     /** Mỗi luồng chuẩn bị trước tối đa chừng này commit, để không giữ quá nhiều kết quả trong bộ nhớ. */
     private static final int LOOKAHEAD_PER_THREAD = 16;
+
+    /** Commit squash của GitHub: tiêu đề kết thúc bằng số pull request, vd. "feat: giỏ hàng (#12)". */
+    private static final java.util.regex.Pattern SQUASH = java.util.regex.Pattern.compile("\\(#\\d+\\)\\s*$");
+
+    /**
+     * Phần điểm của từng thành viên trong một commit squash, theo số dòng có nghĩa (bỏ file bị bỏ qua và file dữ liệu)
+     * mỗi người viết trong các commit gốc của pull request. Trợ lý AI và bot không được chia. Rỗng nếu không cần chia
+     * (chỉ một người, và đó là tác giả commit squash) hoặc không đo được.
+     */
+    static Map<String, Double> squashShares(List<CommitInfo> originals, Member author, IdentityResolver identities,
+                                            FileClassifier classifier, List<String> reasons) {
+        Map<Member, Double> lines = new HashMap<>();
+        for (CommitInfo o : originals) {
+            Member m = identities.resolve(o.author());
+            if (m.ai() || m.bot()) {
+                continue;
+            }
+            double n = 0;
+            for (FileChange f : o.changes()) {
+                FileKind k = classifier.classify(f.path(), f.binary()).kind();
+                if (k != FileKind.IGNORED && k != FileKind.DATA) {
+                    n += f.linesChanged();
+                }
+            }
+            lines.merge(m, n, Double::sum);
+        }
+        lines.values().removeIf(v -> v <= 0);
+        double total = lines.values().stream().mapToDouble(Double::doubleValue).sum();
+        if (total <= 0 || lines.size() == 1 && lines.containsKey(author)) {
+            return Map.of();
+        }
+        Map<String, Double> shares = new TreeMap<>();
+        List<String> parts = new ArrayList<>();
+        lines.entrySet().stream().sorted(Map.Entry.<Member, Double>comparingByValue().reversed()
+                        .thenComparing(e -> e.getKey().id()))
+                .forEach(e -> {
+                    shares.put(e.getKey().id(), Math.round(e.getValue() / total * 10_000) / 10_000.0);
+                    parts.add(e.getKey().displayName() + " " + String.format(Locale.ROOT, "%.0f%%", 100 * e.getValue() / total));
+                });
+        reasons.add("Commit squash của pull request: điểm chia theo số dòng có nghĩa trong " + originals.size()
+                + " commit gốc (" + String.join(", ", parts) + ")");
+        return shares;
+    }
 
     /** Luồng nền: không giữ chương trình chạy khi luồng chính đã xong hoặc gặp lỗi. */
     static ThreadFactory daemon(String name) {
