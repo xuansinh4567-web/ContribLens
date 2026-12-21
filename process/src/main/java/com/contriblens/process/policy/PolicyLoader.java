@@ -42,7 +42,7 @@ public final class PolicyLoader {
             "source_sha256", "timezone");
     private static final Set<String> DEFAULTS = Set.of("protected_branches", "ignore_authors");
     private static final Set<String> RULE = Set.of("id", "type", "severity", "params");
-    private static final Set<String> WAIVER = Set.of("rule", "commit", "branch", "member", "reason", "approved_by");
+    private static final Set<String> WAIVER = Set.of("rule", "commit", "branch", "pull_request", "member", "reason", "approved_by");
 
     /**
      * Kết quả đọc file.
@@ -319,6 +319,15 @@ public final class PolicyLoader {
         String commit = text(n, "commit", at + ".commit", false);
         String branch = text(n, "branch", at + ".branch", false);
         String member = text(n, "member", at + ".member", false);
+        Integer pr = null;
+        JsonNode prNode = n.path("pull_request");
+        if (!prNode.isMissingNode() && !prNode.isNull()) {
+            if (prNode.canConvertToInt() && prNode.isIntegralNumber() && prNode.asInt() > 0) {
+                pr = prNode.asInt();
+            } else {
+                problems.add(at + ".pull_request: phải là số pull request (hoặc issue) dương.");
+            }
+        }
         String reason = text(n, "reason", at + ".reason", true);
         String approvedBy = text(n, "approved_by", at + ".approved_by", true);
         if (rule != null && !ruleIds.contains(rule)) {
@@ -327,11 +336,11 @@ public final class PolicyLoader {
         if (commit != null && !commit.matches("[0-9a-fA-F]{7,40}")) {
             problems.add(at + ".commit: phải là mã commit từ 7 ký tự hex.");
         }
-        if (commit == null && branch == null && member == null) {
-            problems.add(at + ": cần ít nhất một trong commit, branch, member.");
+        if (commit == null && branch == null && member == null && prNode.isMissingNode()) {
+            problems.add(at + ": cần ít nhất một trong commit, branch, pull_request, member.");
         }
         return rule == null || reason == null || approvedBy == null ? null
-                : new Waiver(rule, commit == null ? null : commit.toLowerCase(java.util.Locale.ROOT), branch, member,
+                : new Waiver(rule, commit == null ? null : commit.toLowerCase(java.util.Locale.ROOT), branch, pr, member,
                 reason, approvedBy);
     }
 

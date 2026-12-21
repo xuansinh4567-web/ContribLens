@@ -104,7 +104,7 @@ class PolicyLoaderTest {
         assertTrue(all.contains("rules[2].type: không có loại quy tắc \"no-such-rule\""), all);
         assertTrue(all.contains("rules[3].severity"), all);
         assertTrue(all.contains("waivers[0].rule: không có quy tắc id Z"), all);
-        assertTrue(all.contains("waivers[0]: cần ít nhất một trong commit, branch, member"), all);
+        assertTrue(all.contains("waivers[0]: cần ít nhất một trong commit, branch, pull_request, member"), all);
     }
 
     @Test
@@ -140,7 +140,21 @@ class PolicyLoaderTest {
     }
 
     @Test
-    void catalogHasTheTwentyThreeGitOnlyRuleTypes() {
-        assertEquals(23, RuleTypes.all().size());
+    void catalogHas23GitOnlyAnd12GitHubRuleTypes() {
+        assertEquals(23, RuleTypes.all().stream().filter(t -> !t.github()).count());
+        assertEquals(12, RuleTypes.all().stream().filter(RuleType::github).count());
+    }
+
+    @Test
+    void waiversCanNameAPullRequest() {
+        PolicyLoader.Result r = PolicyLoader.load("""
+                policy: {name: t, version: 1}
+                rules:
+                  - {id: AP, type: pr-approval}
+                waivers:
+                  - {rule: AP, pull_request: 12, reason: "Sửa gấp trước buổi demo", approved_by: "GV"}
+                  - {rule: AP, pull_request: "abc", reason: x, approved_by: y}
+                """);
+        assertEquals(List.of("waivers[1].pull_request: phải là số pull request (hoặc issue) dương."), r.problems());
     }
 }

@@ -20,6 +20,10 @@
             <artifactId>contriblens-core</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.contriblens</groupId>
+            <artifactId>contriblens-forge</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>

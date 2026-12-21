@@ -38,6 +38,25 @@ public final class ContentRules {
         }
     }
 
+    /**
+     * Số dòng thêm và xóa có nghĩa của một commit: bỏ file bị bỏ qua (lock, build, sinh tự động…) và file dữ liệu.
+     *
+     * @param byFile nhận số dòng của từng file được tính
+     */
+    static int meaningfulLines(RuleContext ctx, Commit c, FileClassifier classifier, Map<String, Integer> byFile) {
+        int lines = 0;
+        for (FileChange f : c.changes()) {
+            String content = f.newBlob() == null || f.binary() ? null : ctx.facts().read(f.newBlob());
+            FileKind kind = classifier.classify(f.path(), f.binary(), content).kind();
+            if (kind == FileKind.IGNORED || kind == FileKind.DATA) {
+                continue;
+            }
+            lines += f.linesChanged();
+            byFile.merge(f.path(), f.linesChanged(), Integer::sum);
+        }
+        return lines;
+    }
+
     static String list(List<String> paths) {
         return paths.size() <= 5 ? String.join(", ", paths)
                 : String.join(", ", paths.subList(0, 5)) + " và " + (paths.size() - 5) + " file khác";
@@ -65,17 +84,8 @@ public final class ContentRules {
                     return;
                 }
                 sink.opportunity(m, s);
-                int lines = 0;
                 Map<String, Integer> byFile = new LinkedHashMap<>();
-                for (FileChange f : c.changes()) {
-                    String content = f.newBlob() == null || f.binary() ? null : ctx.facts().read(f.newBlob());
-                    FileKind kind = classifier.classify(f.path(), f.binary(), content).kind();
-                    if (kind == FileKind.IGNORED || kind == FileKind.DATA) {
-                        continue;
-                    }
-                    lines += f.linesChanged();
-                    byFile.put(f.path(), f.linesChanged());
-                }
+                int lines = meaningfulLines(ctx, c, classifier, byFile);
                 if (lines > max) {
                     List<String> top = byFile.entrySet().stream()
                             .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))

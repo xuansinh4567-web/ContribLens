@@ -13,7 +13,7 @@ import static com.contriblens.process.policy.ParamSpec.optional;
 import static com.contriblens.process.policy.ParamSpec.range;
 import static com.contriblens.process.policy.ParamSpec.required;
 
-/** Danh mục các loại quy tắc chỉ cần lịch sử git (kế hoạch mục 5.3). */
+/** Danh mục các loại quy tắc: phần chỉ cần lịch sử git (kế hoạch mục 5.3) và phần cần dữ liệu GitHub (mục 6.3). */
 public final class RuleTypes {
 
     static final List<String> CONVENTIONAL_TYPES = List.of(
@@ -95,13 +95,43 @@ public final class RuleTypes {
         add("ai-trace-required", Subject.COMMIT, "Ghi công AI khi đã dùng trợ lý AI",
                 optional("trailer_pattern", Kind.REGEX,
                         "(?im)^(co-authored-by|assisted-by|generated-by):.*(claude|copilot|gpt|openai|cursor|gemini|codeium|ai\\b)"));
+
+        github("pr-required", Subject.COMMIT, "Commit vào nhánh được bảo vệ phải qua pull request",
+                optional("branches", Kind.STRINGS, null));
+        github("pr-approval", Subject.PULL_REQUEST, "Pull request được duyệt trước khi merge",
+                range("min_approvals", Kind.INT, 1, 1, 10),
+                optional("branches", Kind.STRINGS, null));
+        github("self-merge", Subject.PULL_REQUEST, "Không tự merge pull request của mình khi chưa ai review",
+                optional("branches", Kind.STRINGS, null));
+        github("pr-size", Subject.PULL_REQUEST, "Pull request không quá lớn",
+                range("max_meaningful_lines", Kind.INT, 1000, 50, 20_000));
+        github("pr-description", Subject.PULL_REQUEST, "Pull request có mô tả",
+                range("min_chars", Kind.INT, 30, 1, 2000));
+        github("pr-links-issue", Subject.PULL_REQUEST, "Pull request liên kết issue",
+                optional("pattern", Kind.REGEX, "#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b|/issues/\\d+"));
+        github("rubber-stamp-review", Subject.PULL_REQUEST, "Review không chỉ bấm duyệt",
+                range("max_minutes", Kind.INT, 5, 1, 24 * 60),
+                range("min_lines", Kind.INT, 200, 1, 20_000));
+        github("merge-on-red", Subject.PULL_REQUEST, "Không merge khi CI đỏ hoặc chưa chạy xong",
+                optional("allow_pending", Kind.BOOL, false),
+                optional("branches", Kind.STRINGS, null));
+        github("review-latency", Subject.PULL_REQUEST, "Review kịp thời khi được yêu cầu",
+                range("max_hours", Kind.INT, 48, 1, 24 * 30));
+        github("pr-lifetime", Subject.PULL_REQUEST, "Pull request không để mở quá lâu",
+                range("max_days", Kind.INT, 7, 1, 365));
+        github("force-push-after-review", Subject.PULL_REQUEST, "Không force-push sau khi đã có review");
+        github("issue-assigned", Subject.ISSUE, "Issue có người được giao trước khi đóng");
     }
 
     private RuleTypes() {
     }
 
     private static void add(String type, Subject subject, String description, ParamSpec... params) {
-        ALL.put(type, new RuleType(type, subject, description, List.of(params)));
+        ALL.put(type, new RuleType(type, subject, description, List.of(params), false));
+    }
+
+    private static void github(String type, Subject subject, String description, ParamSpec... params) {
+        ALL.put(type, new RuleType(type, subject, description, List.of(params), true));
     }
 
     public static Optional<RuleType> find(String type) {

@@ -7,12 +7,13 @@ import java.util.List;
  *
  * @param subject đối tượng mỗi lần xét: commit, nhánh hay thành viên
  * @param description mô tả ngắn tiếng Việt cho báo cáo
+ * @param github cần dữ liệu GitHub (pull request, review, CI, issue); không có thì quy tắc bị bỏ qua kèm ghi chú
  */
-public record RuleType(String type, Subject subject, String description, List<ParamSpec> params) {
+public record RuleType(String type, Subject subject, String description, List<ParamSpec> params, boolean github) {
 
     /** Đối tượng của một lần xét (opportunity). */
     public enum Subject {
-        COMMIT, BRANCH, MEMBER
+        COMMIT, BRANCH, MEMBER, PULL_REQUEST, ISSUE
     }
 
     public RuleType {

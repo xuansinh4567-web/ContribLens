@@ -273,6 +273,10 @@ final class ProcessHtml {
                     : "<a href=\"" + esc(webUrl + "/commit/" + s.id()) + "\"><code>" + esc(s.id().substring(0, 7)) + "</code></a>";
             case BRANCH -> "nhánh <code>" + esc(s.id()) + "</code>";
             case MEMBER -> "thành viên";
+            case PULL_REQUEST -> webUrl == null ? "PR #" + esc(s.id())
+                    : "<a href=\"" + esc(webUrl + "/pull/" + s.id()) + "\">PR #" + esc(s.id()) + "</a>";
+            case ISSUE -> webUrl == null ? "issue #" + esc(s.id())
+                    : "<a href=\"" + esc(webUrl + "/issues/" + s.id()) + "\">issue #" + esc(s.id()) + "</a>";
         };
     }
 }

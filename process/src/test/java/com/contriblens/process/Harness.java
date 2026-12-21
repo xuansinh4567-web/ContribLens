@@ -20,10 +20,16 @@ public final class Harness {
 
     public static ProcessReport run(Path repo, String branch, String yaml, java.util.Map<String, Double> points)
             throws Exception {
+        return run(repo, branch, yaml, points, null);
+    }
+
+    public static ProcessReport run(Path repo, String branch, String yaml, java.util.Map<String, Double> points,
+                                    com.contriblens.forge.ForgeData forge) throws Exception {
         PolicyLoader.Result r = PolicyLoader.load(yaml);
         assertTrue(r.ok(), r.problems().toString());
         try (RepoFacts facts = RepoFacts.load(repo, branch)) {
-            return new ProcessChecker().check(facts, PolicyTimeline.single(r.policy()), Aliases.empty(), false, points);
+            return new ProcessChecker().check(facts, PolicyTimeline.single(r.policy()), Aliases.empty(), false, points,
+                    forge);
         }
     }
 

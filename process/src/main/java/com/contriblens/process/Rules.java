@@ -6,6 +6,8 @@ import com.contriblens.process.rules.HygieneRules;
 import com.contriblens.process.rules.MessageRules;
 import com.contriblens.process.rules.PracticeRules;
 import com.contriblens.process.rules.ProtectedBranchRules;
+import com.contriblens.process.rules.PullRequestRules;
+import com.contriblens.process.rules.ReviewRules;
 import com.contriblens.process.rules.SecretRule;
 
 import java.util.LinkedHashMap;
@@ -30,7 +32,11 @@ public final class Rules {
                 new ContentRules.LargeBinary(), new SecretRule(),
                 new HygieneRules.Timestamp(), new HygieneRules.Identity(),
                 new PracticeRules.TestsWithCode(), new PracticeRules.FixStorm(), new PracticeRules.DeadlineCramming(),
-                new PracticeRules.AiTrace())) {
+                new PracticeRules.AiTrace(),
+                new PullRequestRules.Required(), new PullRequestRules.Approval(), new PullRequestRules.SelfMerge(),
+                new PullRequestRules.Size(), new PullRequestRules.Description(), new PullRequestRules.LinksIssue(),
+                new ReviewRules.RubberStamp(), new ReviewRules.MergeOnRed(), new ReviewRules.Latency(),
+                new ReviewRules.Lifetime(), new ReviewRules.ForcePushAfterReview(), new ReviewRules.IssueAssigned())) {
             m.put(r.type(), r);
         }
         return m;

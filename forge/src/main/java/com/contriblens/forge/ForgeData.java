@@ -39,7 +39,7 @@ public record ForgeData(String repo, Instant fetchedAt, List<PullRequest> pulls,
      * Sự kiện trên dòng thời gian của pull request.
      *
      * @param type {@code merged}, {@code closed}, {@code reopened}, {@code head_ref_force_pushed},
-     *             {@code review_requested}, {@code ready_for_review}
+     *             {@code review_requested}, {@code ready_for_review}, {@code connected} (liên kết issue trên GitHub)
      * @param subject người được yêu cầu review với {@code review_requested}
      */
     public record Event(String type, String actor, Instant at, String subject) {

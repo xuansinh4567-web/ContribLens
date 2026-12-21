@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 /** Lấy pull request, review, CI, issue và cấu hình bảo vệ nhánh của một repo. */
 public final class GitHubFetcher {
 
-    private static final Set<String> EVENTS = Set.of("merged", "closed", "reopened", "head_ref_force_pushed",
+    private static final Set<String> EVENTS = Set.of("merged", "closed", "reopened", "head_ref_force_pushed", "connected",
             "review_requested", "ready_for_review");
     private static final Set<String> FAILED = Set.of("failure", "timed_out", "cancelled", "action_required", "startup_failure");
 
