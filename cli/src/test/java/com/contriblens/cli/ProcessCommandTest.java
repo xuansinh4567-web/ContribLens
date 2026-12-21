@@ -63,6 +63,48 @@ class ProcessCommandTest {
     }
 
     @Test
+    void gitHubRulesUseASnapshotAndWriteItNextToTheReport() throws Exception {
+        Path policy = tmp.resolve("gh.yml");
+        Files.writeString(policy, """
+                policy: {name: gh, version: 1}
+                rules:
+                  - {id: SELF, type: self-merge, severity: major}
+                  - {id: DESC, type: pr-description}
+                """);
+        Path dir = repo();
+        String head;
+        try (Git git = Git.open(dir.toFile())) {
+            head = git.getRepository().resolve("HEAD").getName();
+        }
+        com.contriblens.forge.ForgeData data = new com.contriblens.forge.ForgeData("nhom/do-an",
+                Instant.parse("2026-10-02T00:00:00Z"),
+                java.util.List.of(new com.contriblens.forge.ForgeData.PullRequest(7, "Cấu hình", "", "closed", false,
+                        "binh-dev", Instant.parse("2026-10-01T01:00:00Z"), Instant.parse("2026-10-01T03:00:00Z"),
+                        Instant.parse("2026-10-01T03:00:00Z"), "binh-dev", "feature/config", head, "main", head,
+                        java.util.List.of(new com.contriblens.forge.ForgeData.PrCommit(head, "binh-dev", "Binh <b>",
+                                "binh@x.vn", Instant.parse("2026-10-01T02:00:00Z"), "update <config>")),
+                        java.util.List.of(), java.util.List.of(), java.util.List.of())),
+                java.util.List.of(), java.util.Map.of(), java.util.List.of(), java.util.List.of());
+        Path snap = tmp.resolve("old-snapshot.json.gz");
+        com.contriblens.forge.Snapshot.write(data, snap);
+
+        Path report = tmp.resolve("gh-out");
+        assertEquals(0, run("process", dir.toString(), "--policy", policy.toString(), "--github-snapshot", snap.toString(),
+                "--out", report.toString(), "--quiet"), err.toString(StandardCharsets.UTF_8));
+        String console = out.toString(StandardCharsets.UTF_8);
+        assertTrue(console.contains("đọc từ bản chụp old-snapshot.json.gz"), console);
+        JsonNode json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(report.resolve("process.json").toFile());
+        assertEquals(2, json.get("findings").size(), json.toPrettyString());
+        assertEquals("binh@x.vn", json.get("findings").get(0).get("memberId").asText());
+        assertEquals(data, com.contriblens.forge.Snapshot.read(report.resolve("forge-snapshot.json.gz")));
+        assertTrue(Files.readString(report.resolve("process.html")).contains("https://github.com/nhom/do-an/pull/7"));
+
+        assertEquals(0, run("process", dir.toString(), "--policy", policy.toString(), "--out", report.toString(), "--quiet"));
+        assertTrue(out.toString(StandardCharsets.UTF_8).contains("Cần dữ liệu GitHub (chạy với --github), bỏ qua: SELF, DESC"));
+        assertEquals(2, run("process", dir.toString(), "--offline", "--github-snapshot", snap.toString()));
+    }
+
+    @Test
     void processReadsThePolicyFromTheRepository() throws Exception {
         Path report = tmp.resolve("out");
         assertEquals(0, run("process", repo().toString(), "--out", report.toString(), "--quiet"), err.toString(StandardCharsets.UTF_8));

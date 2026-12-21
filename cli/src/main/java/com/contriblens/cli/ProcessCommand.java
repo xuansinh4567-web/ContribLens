@@ -5,6 +5,12 @@ import com.contriblens.core.analysis.AnalysisReport;
 import com.contriblens.core.analysis.Analyzer;
 import com.contriblens.core.analysis.CommitReport;
 import com.contriblens.core.identity.Aliases;
+import com.contriblens.forge.ForgeData;
+import com.contriblens.forge.GitHubClient;
+import com.contriblens.forge.GitHubFetcher;
+import com.contriblens.forge.RepoRef;
+import com.contriblens.forge.Snapshot;
+import com.contriblens.forge.Tokens;
 import com.contriblens.process.Finding;
 import com.contriblens.process.PolicyHistory;
 import com.contriblens.process.PolicyTimeline;
@@ -16,6 +22,8 @@ import com.contriblens.process.policy.Policy;
 import com.contriblens.process.policy.PolicyLoader;
 import com.contriblens.process.policy.Presets;
 import com.contriblens.process.policy.RuleSpec;
+import com.contriblens.process.policy.RuleType;
+import com.contriblens.process.policy.RuleTypes;
 import com.contriblens.process.policy.Severity;
 
 import java.io.IOException;
@@ -53,16 +61,29 @@ final class ProcessCommand {
                                     (khi đó quy tắc đo bằng số dòng có nghĩa)
               --no-cache            không dùng kết quả phân tích đã lưu
               --quiet               không in tiến độ
-
+            %s
             Bộ quy tắc mẫu: %s.
-            """.formatted(String.join(", ", Presets.NAMES));
+            """.formatted(GitHubArgs.USAGE, String.join(", ", Presets.NAMES));
 
     record Args(Path repo, Path out, Path policy, Path aliases, String branch, boolean mergeByName, Severity failOn,
-                boolean points, boolean cache, boolean quiet) {
+                boolean points, boolean cache, boolean quiet, GitHubArgs github) {
     }
 
-    /** Kết quả kiểm tra kèm địa chỉ web của repo (để báo cáo dẫn link tới commit). */
-    record Outcome(ProcessReport report, String webUrl) {
+    /**
+     * Kết quả kiểm tra kèm địa chỉ web của repo (để báo cáo dẫn link tới commit) và dữ liệu GitHub đã dùng
+     * ({@code null} nếu không dùng).
+     */
+    record Outcome(ProcessReport report, String webUrl, ForgeData forge) {
+
+        /** Ghi bản chụp dữ liệu GitHub cạnh báo cáo, nếu có. */
+        Path writeSnapshot(Path dir) throws IOException {
+            if (forge == null) {
+                return null;
+            }
+            Path f = dir.resolve(Snapshot.FILE);
+            Snapshot.write(forge, f);
+            return f;
+        }
     }
 
     private ProcessCommand() {
@@ -100,8 +121,10 @@ final class ProcessCommand {
                     throw new java.io.UncheckedIOException(e);
                 }
             };
-            Outcome o = check(a.repo(), a.branch(), a.policy(), al, a.mergeByName(), points);
+            Outcome o = check(a.repo(), a.branch(), a.policy(), al, a.mergeByName(), points, a.github(),
+                    a.quiet() ? null : err);
             Files.createDirectories(a.out());
+            Path snapshot = o.writeSnapshot(a.out());
             Path json = a.out().resolve("process.json");
             Path html = a.out().resolve("process.html");
             Files.writeString(json, ProcessJson.write(o.report()), StandardCharsets.UTF_8);
@@ -111,6 +134,9 @@ final class ProcessCommand {
             out.printf(Locale.ROOT, "%nXong sau %.1f giây.%n", (System.nanoTime() - start) / 1e9);
             out.println("  " + html.toAbsolutePath().normalize());
             out.println("  " + json.toAbsolutePath().normalize());
+            if (snapshot != null) {
+                out.println("  " + snapshot.toAbsolutePath().normalize());
+            }
             if (a.failOn() != null && o.report().findings().stream()
                     .anyMatch(f -> !f.waived() && f.severity().ordinal() >= a.failOn().ordinal())) {
                 err.println("Còn vi phạm chưa miễn từ mức " + a.failOn().id() + " trở lên.");
@@ -138,9 +164,12 @@ final class ProcessCommand {
      *
      * @param policyFile file quy tắc dùng cho toàn bộ lịch sử; {@code null} để đọc lịch sử {@code .contriblens.yml}
      * @param points điểm đóng góp theo commit, chỉ được gọi khi policy có quy tắc {@code deadline-cramming}
+     * @param github nguồn dữ liệu GitHub; chỉ được dùng khi policy có quy tắc cần GitHub
+     * @param progress nơi in tiến độ lấy dữ liệu GitHub, {@code null} để im lặng
      */
     static Outcome check(Path repo, String branch, Path policyFile, Aliases aliases, boolean mergeByName,
-                         Supplier<Map<String, Double>> points) throws IOException {
+                         Supplier<Map<String, Double>> points, GitHubArgs github, PrintStream progress)
+            throws IOException {
         PolicyTimeline external = null;
         if (policyFile != null) {
             if (!Files.isRegularFile(policyFile)) {
@@ -167,9 +196,65 @@ final class ProcessCommand {
             boolean needsPoints = timeline.entries().stream().flatMap(e -> e.policy().rules().stream())
                     .map(RuleSpec::type).anyMatch("deadline-cramming"::equals);
             Map<String, Double> pts = needsPoints ? points.get() : null;
-            ProcessReport report = new ProcessChecker().check(facts, timeline, aliases, mergeByName, pts).withNotes(notes);
-            return new Outcome(report, facts.webUrl().orElse(null));
+            boolean needsGitHub = timeline.entries().stream().flatMap(e -> e.policy().rules().stream())
+                    .anyMatch(s -> RuleTypes.find(s.type()).map(RuleType::github).orElse(false));
+            ForgeData forge = null;
+            if (github.on() && !needsGitHub) {
+                notes.add("Policy không có quy tắc cần GitHub nên không lấy dữ liệu GitHub.");
+            } else if (github.on()) {
+                List<String> branches = timeline.entries().stream().flatMap(e -> e.policy().protectedBranches().stream())
+                        .distinct().toList();
+                forge = forge(github, facts, branches, notes, progress);
+            }
+            ProcessReport report = new ProcessChecker().check(facts, timeline, aliases, mergeByName, pts, forge)
+                    .withNotes(notes);
+            return new Outcome(report, facts.webUrl().orElse(null), forge);
         }
+    }
+
+    /** Lấy dữ liệu GitHub theo tùy chọn: bản chụp, cache (ngoại tuyến) hoặc gọi API. */
+    static ForgeData forge(GitHubArgs gh, RepoFacts facts, List<String> protectedBranches, List<String> notes,
+                           PrintStream progress) throws IOException {
+        if (gh.snapshot() != null) {
+            if (!Files.isRegularFile(gh.snapshot())) {
+                throw new PolicyException("Không thấy bản chụp " + gh.snapshot());
+            }
+            ForgeData d = Snapshot.read(gh.snapshot());
+            notes.add("Dữ liệu GitHub của " + d.repo() + " đọc từ bản chụp " + gh.snapshot().getFileName()
+                    + " (lấy lúc " + d.fetchedAt() + "): " + d.pulls().size() + " pull request, " + d.issues().size()
+                    + " issue.");
+            notes.addAll(d.notes());
+            return d;
+        }
+        RepoRef ref = (gh.repo() != null ? RepoRef.parse(gh.repo()) : facts.webUrl().flatMap(RepoRef::parse))
+                .orElseThrow(() -> new PolicyException("Không xác định được repo GitHub từ remote origin. "
+                        + "Dùng --github-repo chủ/tên."));
+        String token = Tokens.find(System.getenv(), gh.useGh()).orElse(null);
+        if (token == null && !gh.offline()) {
+            notes.add("Không có token GitHub (GITHUB_TOKEN, GH_TOKEN hoặc --use-gh): gọi API không xác thực, hạn mức "
+                    + "60 lần mỗi giờ và không đọc được repo riêng tư.");
+        }
+        GitHubClient client = new GitHubClient(GitHubClient.Options.defaults(token,
+                Path.of(System.getProperty("user.home"), ".contriblens", "github")).offline(gh.offline()));
+        java.util.function.Consumer<String> report = progress == null ? null : new java.util.function.Consumer<>() {
+            private long last;
+
+            public void accept(String s) {
+                long now = System.nanoTime();
+                if (now - last > 2_000_000_000L) {
+                    last = now;
+                    progress.println("  GitHub: " + s);
+                }
+            }
+        };
+        ForgeData d = new GitHubFetcher(client, report).fetch(ref, protectedBranches);
+        GitHubClient.Stats st = client.stats();
+        notes.add("Dữ liệu GitHub của " + ref + ": " + d.pulls().size() + " pull request, " + d.issues().size() + " issue; "
+                + (gh.offline() ? "đọc từ cache, không gọi mạng."
+                : st.requests() + " lần gọi API, " + st.notModified() + " lần không đổi so với cache."));
+        notes.add("Trạng thái CI là trạng thái hiện tại trên GitHub: chạy lại CI sau khi merge sẽ đổi kết quả của merge-on-red.");
+        notes.addAll(d.notes());
+        return d;
     }
 
     /** Điểm đóng góp của từng commit, trước khi chia cho đồng tác giả. */
@@ -303,8 +388,14 @@ final class ProcessCommand {
         boolean points = true;
         boolean cache = true;
         boolean quiet = false;
+        GitHubArgs.Builder github = new GitHubArgs.Builder();
         for (int i = 0; i < args.size(); i++) {
             String a = args.get(i);
+            int used = github.accept(args, i);
+            if (used >= 0) {
+                i = used;
+                continue;
+            }
             switch (a) {
                 case "--out" -> out = Path.of(value(args, ++i, a));
                 case "--policy" -> policy = Path.of(value(args, ++i, a));
@@ -333,7 +424,7 @@ final class ProcessCommand {
         if (repo == null) {
             throw new IllegalArgumentException("Thiếu thư mục repo cần kiểm tra");
         }
-        return new Args(repo, out, policy, aliases, branch, mergeByName, failOn, points, cache, quiet);
+        return new Args(repo, out, policy, aliases, branch, mergeByName, failOn, points, cache, quiet, github.build());
     }
 
     private static String value(List<String> args, int i, String option) {

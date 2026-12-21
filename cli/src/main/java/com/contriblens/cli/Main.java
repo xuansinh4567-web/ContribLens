@@ -93,7 +93,7 @@ public final class Main {
             if (a.withProcess()) {
                 out.println("Đang kiểm tra quy trình ...");
                 process = ProcessCommand.check(a.repo(), a.branch(), a.policy(), aliases, a.mergeByName(),
-                        () -> ProcessCommand.points(report));
+                        () -> ProcessCommand.points(report), a.github(), a.quiet() ? null : err);
             }
 
             Files.createDirectories(a.out());
@@ -101,6 +101,7 @@ public final class Main {
             Path html = a.out().resolve("report.html");
             JsonReport.write(report, summary, process == null ? null : process.report(), json);
             Files.writeString(html, HtmlReport.render(report, summary, process), StandardCharsets.UTF_8);
+            Path snapshot = process == null ? null : process.writeSnapshot(a.out());
 
             out.println("Nhánh " + report.branch() + " (commit " + report.head().substring(0, 7) + ").");
             for (String note : report.notes()) {
@@ -116,6 +117,9 @@ public final class Main {
             out.printf(Locale.ROOT, "%nXong sau %.1f giây.%n", (System.nanoTime() - start) / 1e9);
             out.println("  " + html.toAbsolutePath().normalize());
             out.println("  " + json.toAbsolutePath().normalize());
+            if (snapshot != null) {
+                out.println("  " + snapshot.toAbsolutePath().normalize());
+            }
             return 0;
         } catch (ProcessCommand.PolicyException e) {
             err.println(e.getMessage());

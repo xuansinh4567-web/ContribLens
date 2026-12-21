@@ -11,7 +11,7 @@ import java.util.List;
 /** Tham số của lệnh {@code analyze}. */
 record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant since, Instant until,
                boolean refactorings, boolean blame, boolean mergeByName, String branch, boolean quiet,
-               boolean cache, boolean withProcess, Path policy) {
+               boolean cache, boolean withProcess, Path policy, GitHubArgs github) {
 
     static final String USAGE = """
             Cách dùng: contriblens analyze <thư mục repo> [tùy chọn]
@@ -34,6 +34,8 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
                                     (mặc định lưu ở ~/.contriblens/cache, lần chạy sau nhanh hơn)
               --with-process        kiểm tra thêm quy trình làm việc theo policy (xem contriblens process --help)
               --policy <file>       file quy tắc cho --with-process (mặc định: lịch sử .contriblens.yml trong repo)
+              --github, --use-gh, --offline, --github-repo, --github-snapshot
+                                    dữ liệu GitHub cho --with-process (xem contriblens process --help)
               --quiet               không in tiến độ
               -h, --help            in hướng dẫn này
               --version             in phiên bản
@@ -54,8 +56,14 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
         boolean cache = true;
         boolean withProcess = false;
         Path policy = null;
+        GitHubArgs.Builder github = new GitHubArgs.Builder();
         for (int i = 0; i < args.size(); i++) {
             String a = args.get(i);
+            int used = github.accept(args, i);
+            if (used >= 0) {
+                i = used;
+                continue;
+            }
             switch (a) {
                 case "--out" -> out = Path.of(value(args, ++i, a));
                 case "--aliases" -> aliases = Path.of(value(args, ++i, a));
@@ -88,7 +96,7 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
             throw new IllegalArgumentException("--since phải trước --until");
         }
         return new CliArgs(repo, out, aliases, List.copyOf(ignore), since, until, refactorings, blame, mergeByName,
-                branch, quiet, cache, withProcess || policy != null, policy);
+                branch, quiet, cache, withProcess || policy != null || github.build().on(), policy, github.build());
     }
 
     private static String value(List<String> args, int i, String option) {
