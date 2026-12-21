@@ -83,7 +83,21 @@ final class Fixture {
                     "frontend/src/app.css", ".cart {\n  color: #222;\n  padding: 8px;\n}\n.header {\n  background-color: #fff;\n}\n",
                     "frontend/package.json", "{\n  \"name\": \"shop\",\n  \"private\": true\n}\n");
             commit(git, dir, "An", "an@x.vn", 2, "feat: order lookup",
-                    PKG_DIR + "/OrderRepository.java", CodeGen.javaClass("shop.order", "OrderRepository", 3, 3));
+                    PKG_DIR + "/OrderRepository.java", CodeGen.javaClass("shop.order", "OrderRepository", 3, 3),
+                    PKG_DIR + "/OrderController.java", """
+                            package shop.order;
+
+                            import java.util.List;
+
+                            public class OrderController {
+                                private final OrderService service = new OrderService();
+
+                                public int total(Order order, List<Integer> values) {
+                                    int sum = service.totals().size() + values.size();
+                                    return sum + order.discounted(10);
+                                }
+                            }
+                            """);
         }
         return dir;
     }

@@ -8,6 +8,8 @@ import com.contriblens.core.ast.UnitKind;
 import com.contriblens.core.git.CommitInfo;
 import com.contriblens.core.git.FileChange;
 import com.contriblens.core.git.GitRepository;
+import com.contriblens.core.filter.FileClassifier;
+import com.contriblens.core.filter.FileKind;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -20,8 +22,9 @@ import java.util.Set;
 /**
  * Tái hiện gần đúng cách tính của AutoVCS (ICSE-SEET 2023), không phải chạy chính AutoVCS: chỉ đo file Java, mỗi thay
  * đổi trên cây cú pháp (câu lệnh, khai báo, kể cả di chuyển, chép lại, xóa) được 1 điểm, bỏ getter, setter, equals,
- * hashCode, toString; không lọc file, không nhận ra revert, không bù trừ commit viết lại; merge không tính. Bộ diff là
- * GumTree của ContribLens thay cho ChangeDistiller.
+ * hashCode, toString; không nhận ra revert, không bù trừ commit viết lại; merge không tính. Bộ diff là GumTree của
+ * ContribLens thay cho ChangeDistiller. Để không thiên vị, bản tái hiện dùng chung bộ lọc file với ContribLens (bỏ thư
+ * mục build, thư viện, file sinh tự động), nên chênh lệch giữa hai bên chỉ đến từ cách chấm điểm.
  */
 final class AutoVcsScorer {
 
@@ -31,6 +34,7 @@ final class AutoVcsScorer {
     /** Điểm theo commit, giữ giữa các lần chạy vì lịch sử gốc không đổi. */
     private final Map<String, Double> bySha = new HashMap<>();
     private final JavaDiffer differ = new JavaDiffer();
+    private final FileClassifier classifier = new FileClassifier();
 
     /** Điểm của từng thành viên. */
     Map<String, Double> points(AnalysisReport r, Path dir) throws IOException {
@@ -60,6 +64,9 @@ final class AutoVcsScorer {
             }
             String before = f.oldBlob() == null ? "" : repo.read(f.oldBlob());
             String after = f.newBlob() == null ? "" : repo.read(f.newBlob());
+            if (classifier.classify(path, false, f.newBlob() == null ? null : after).kind() == FileKind.IGNORED) {
+                continue;
+            }
             FileDiff d = differ.diff(before, after, false);
             if (d.parseFailed()) {
                 continue;
