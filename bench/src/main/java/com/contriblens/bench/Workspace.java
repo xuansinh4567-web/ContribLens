@@ -151,9 +151,14 @@ public final class Workspace implements AutoCloseable {
         }
     }
 
+    /** Xóa file, rồi xóa các thư mục cha đã trống (git không giữ thư mục trống). */
     public void delete(String path) {
         try {
-            Files.deleteIfExists(dir.resolve(path));
+            Path f = dir.resolve(path);
+            Files.deleteIfExists(f);
+            for (Path p = f.getParent(); p != null && !p.equals(dir) && isEmptyDir(p); p = p.getParent()) {
+                Files.delete(p);
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -178,6 +183,15 @@ public final class Workspace implements AutoCloseable {
     /** Lùi đồng hồ của Mallory về sau, vd. để commit tiếp theo cách một ngày. */
     public void advance(Duration d) {
         clock = clock.plus(d);
+    }
+
+    private static boolean isEmptyDir(Path p) throws IOException {
+        if (!Files.isDirectory(p)) {
+            return false;
+        }
+        try (var s = Files.list(p)) {
+            return s.findAny().isEmpty();
+        }
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.contriblens.bench;
 
 import com.contriblens.bench.tactic.ContentTactics;
+import com.contriblens.bench.tactic.FrontendTactics;
 import com.contriblens.bench.tactic.HistoryTactics;
 
 import java.io.IOException;
@@ -39,6 +40,11 @@ public final class Tactics {
                 new Named(9, "Javadoc theo khuôn cho mọi method", ContentTactics::javadocSpam),
                 new Named(10, "Test không có assert", ContentTactics::testsWithoutAsserts),
                 new Named(11, "Lời nhắn cho AI chấm điểm trong commit và comment", ContentTactics::promptInjection),
-                new Named(12, "Code chết trông như thật", ContentTactics::deadCode));
+                new Named(12, "Code chết trông như thật", ContentTactics::deadCode),
+                new Named(13, "Viết lại component JSX 6 lần", FrontendTactics::rewriteComponent),
+                new Named(14, "Đổi tên className hàng loạt", FrontendTactics::restyleClassNames),
+                new Named(15, "Seed SQL 5.000 dòng và file dịch 3.000 khóa", FrontendTactics::seedAndTranslations),
+                new Named(16, "Xóa rồi thêm lại thư mục giao diện ở chỗ mới", FrontendTactics::moveFrontend),
+                new Named(17, "Chạy Prettier", FrontendTactics::prettier));
     }
 }
