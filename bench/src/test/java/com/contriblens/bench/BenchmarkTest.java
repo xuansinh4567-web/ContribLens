@@ -87,7 +87,7 @@ class BenchmarkTest {
         Benchmark.Run run = new Benchmark.Run(5, r.name(), true, r.malloryCommits(), r.mallory(), r.rank(), r.tau(), 0);
         String md = Results.markdown(new Results.Document("demo", "Repo thử", b.commit(), 3, 2,
                 java.util.List.of(run, new Benchmark.Run(13, "JSX", false, 0, java.util.Map.of(), java.util.Map.of(),
-                        java.util.Map.of(), 0))));
+                        java.util.Map.of(), 0)), null));
         assertTrue(md.contains("| 5 | comment | 20 | 87.0% (#1) | 4.3% (#3) | 0.0% |"), md);
         assertTrue(md.contains("| 13 | JSX | không áp dụng |"), md);
         assertTrue(md.contains("**Trung bình chiêu 1–11**"), md);

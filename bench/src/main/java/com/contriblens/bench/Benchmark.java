@@ -126,6 +126,13 @@ public final class Benchmark {
         }
     }
 
+    /** Độ nhạy của trọng số trên repo gốc; không chạy blame vì blame không ảnh hưởng điểm. */
+    public Sensitivity.Result sensitivity(java.util.function.Consumer<Sensitivity.Variant> onVariant) throws IOException {
+        try (Workspace w = Workspace.create(source, commit, workDir)) {
+            return Sensitivity.run(w.dir(), options.withBlame(false), onVariant);
+        }
+    }
+
     /** Đo một bản sao bằng mọi phương pháp. */
     Shares measure(Workspace w) throws IOException {
         AnalysisReport r = new Analyzer(options).analyze(w.dir());

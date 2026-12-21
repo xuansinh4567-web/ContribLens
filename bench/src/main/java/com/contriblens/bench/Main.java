@@ -27,7 +27,8 @@ public final class Main {
               --description <câu>   mô tả repo in ở đầu bảng (mặc định: tên thư mục repo)
               --work <thư mục>      nơi tạo bản sao (mặc định: thư mục tạm của hệ thống)
               --out <thư mục>       nơi ghi <nhãn>.md và <nhãn>.json (mặc định: bench-results)
-              --tactics <danh sách> chỉ chạy các chiêu này, vd. 1,2,5-9
+              --tactics <danh sách> chỉ chạy các chiêu này, vd. 1,2,5-9; "none" để không chạy chiêu nào
+              --sensitivity         đo thêm độ nhạy trọng số (mỗi trọng số ×0,5 và ×1,5)
               --no-blame            không chạy git blame (cột Blame bằng 0, nhanh hơn)
               --no-refactorings     không chạy RefactoringMiner
               --no-cache            không dùng kết quả đã lưu ở ~/.contriblens/cache
@@ -51,6 +52,8 @@ public final class Main {
         boolean blame = true;
         boolean refactorings = true;
         boolean cache = true;
+        boolean sensitivity = false;
+        boolean noTactics = false;
         try {
             for (int i = 0; i < args.length; i++) {
                 switch (args[i]) {
@@ -60,7 +63,14 @@ public final class Main {
                     case "--description" -> description = args[++i];
                     case "--work" -> work = Path.of(args[++i]);
                     case "--out" -> outDir = Path.of(args[++i]);
-                    case "--tactics" -> only.addAll(parseList(args[++i]));
+                    case "--tactics" -> {
+                        String list = args[++i];
+                        noTactics = list.equals("none");
+                        if (!noTactics) {
+                            only.addAll(parseList(list));
+                        }
+                    }
+                    case "--sensitivity" -> sensitivity = true;
                     case "--no-blame" -> blame = false;
                     case "--no-refactorings" -> refactorings = false;
                     case "--no-cache" -> cache = false;
@@ -83,7 +93,8 @@ public final class Main {
         Path workDir = work != null ? work : Path.of(System.getProperty("java.io.tmpdir"), "contriblens-bench", label);
         AnalysisOptions options = AnalysisOptions.defaults().withBlame(blame).withRefactorings(refactorings)
                 .withCacheDir(cache ? Path.of(System.getProperty("user.home"), ".contriblens", "cache") : null);
-        List<Tactic> tactics = Tactics.all().stream().filter(t -> only.isEmpty() || only.contains(t.id())).toList();
+        boolean none = noTactics;
+        List<Tactic> tactics = Tactics.all().stream().filter(t -> !none && (only.isEmpty() || only.contains(t.id()))).toList();
         try {
             long start = System.nanoTime();
             Benchmark b = new Benchmark(repo, branch, workDir, options);
@@ -91,8 +102,14 @@ public final class Main {
             Benchmark.Shares base = b.baseline();
             out.printf(Locale.ROOT, "  %d commit, %d thành viên thật.%n", base.commits(), base.people().size());
             List<Benchmark.Run> runs = new ArrayList<>(b.runAll(tactics, r -> out.println(line(r))));
+            Sensitivity.Result sens = null;
+            if (sensitivity) {
+                out.println("Đo độ nhạy trọng số ...");
+                sens = b.sensitivity(v -> out.printf(Locale.ROOT, "  %s ×%.1f: τ = %.3f%n", v.weight(), v.factor(), v.tau()));
+                out.printf(Locale.ROOT, "  Trung vị τ = %.3f, nhỏ nhất %.3f%n", sens.median(), sens.min());
+            }
             Results.write(outDir, new Results.Document(label, description != null ? description : label, b.commit(),
-                    base.commits(), base.people().size(), runs));
+                    base.commits(), base.people().size(), runs, sens));
             out.printf(Locale.ROOT, "Xong sau %.1f giây: %s%n", (System.nanoTime() - start) / 1e9,
                     outDir.resolve(label + ".md").toAbsolutePath());
             return 0;

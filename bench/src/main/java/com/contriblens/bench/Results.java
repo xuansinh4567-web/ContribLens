@@ -19,7 +19,9 @@ final class Results {
     /** Chiêu 1–11 dùng để kiểm tra giả thuyết H1; chiêu 12 (code chết) là giới hạn chung, không tính. */
     static final int H1_LAST_TACTIC = 11;
 
-    record Document(String label, String description, String commit, int commits, int people, List<Run> runs) {
+    /** @param sensitivity kết quả độ nhạy trọng số, {@code null} nếu không chạy */
+    record Document(String label, String description, String commit, int commits, int people, List<Run> runs,
+                    Sensitivity.Result sensitivity) {
     }
 
     private Results() {
@@ -44,6 +46,9 @@ final class Results {
             b.append("\n## Thứ hạng thành viên thật\n\nKendall τ giữa thứ hạng các thành viên thật trước và sau khi Mallory xuất hiện; ")
                     .append("1 là thứ hạng giữ nguyên.\n\n");
             table(b, d.runs(), r -> r.tau(), (r, m) -> String.format(Locale.ROOT, "%.3f", r.tau().get(m)), null);
+        }
+        if (d.sensitivity() != null) {
+            b.append('\n').append(Sensitivity.markdown(d.sensitivity()));
         }
         return b.toString();
     }
