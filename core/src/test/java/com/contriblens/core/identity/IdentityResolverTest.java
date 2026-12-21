@@ -63,6 +63,18 @@ class IdentityResolverTest {
     }
 
     @Test
+    void findsMembersByGitHubLogin() {
+        Aliases aliases = Aliases.parse("Binh = binh@fpt.edu.vn, @binh-dev\nChi = @chi\n");
+        IdentityResolver r = IdentityResolver.build(List.of(AN_GITHUB, BINH), aliases, false);
+        assertEquals(r.resolve(AN_GITHUB), r.byLogin("AnNguyen").orElseThrow());
+        assertEquals(r.resolve(BINH), r.byLogin("binh-dev").orElseThrow());
+        assertEquals("alias:Chi", r.byLogin("chi").orElseThrow().id(), "khai báo nhưng chưa commit lần nào");
+        assertTrue(r.byLogin("thay-giao").isEmpty());
+        assertTrue(r.known(BINH).isPresent());
+        assertTrue(r.known(new Person("Binh", "binh@laptop")).isEmpty());
+    }
+
+    @Test
     void flagsBots() {
         Person bot = new Person("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com");
         IdentityResolver r = IdentityResolver.build(List.of(bot, BINH), Aliases.empty(), true);

@@ -30,7 +30,9 @@ public final class IdentityResolver {
 
     private final Map<Person, Member> byPerson = new HashMap<>();
     private final Map<Member, Set<Person>> identities = new LinkedHashMap<>();
+    private final Map<String, Member> byLogin = new HashMap<>();
     private final List<String> notes = new ArrayList<>();
+    private Aliases aliases = Aliases.empty();
 
     private IdentityResolver() {
     }
@@ -40,6 +42,7 @@ public final class IdentityResolver {
      */
     public static IdentityResolver build(Collection<Person> people, Aliases aliases, boolean mergeByName) {
         IdentityResolver r = new IdentityResolver();
+        r.aliases = aliases;
 
         Map<Person, Integer> frequency = new LinkedHashMap<>();
         for (Person p : people) {
@@ -101,6 +104,7 @@ public final class IdentityResolver {
             Member m = new Member(key, display, bot, ai);
             r.identities.put(m, new LinkedHashSet<>(g.getValue()));
             g.getValue().forEach(p -> r.byPerson.put(p, m));
+            g.getValue().forEach(p -> GitHubLogin.of(p.email()).ifPresent(l -> r.byLogin.putIfAbsent(l, m)));
         }
         return r;
     }
@@ -125,6 +129,32 @@ public final class IdentityResolver {
         }
         String email = p.email().toLowerCase(Locale.ROOT);
         return new Member(email.isEmpty() ? "name:" + normalizeName(p.name()) : email, p.name(), looksLikeBot(p), false);
+    }
+
+    /**
+     * Thành viên đã gặp khi dựng có danh tính này, rỗng nếu là danh tính mới (vd. tác giả commit gốc của một pull
+     * request bị squash).
+     */
+    public Optional<Member> known(Person p) {
+        return Optional.ofNullable(byPerson.get(p));
+    }
+
+    /**
+     * Thành viên có tài khoản GitHub này: khai báo {@code @login} trong file alias, hoặc có commit bằng email ẩn
+     * {@code …+login@users.noreply.github.com}. Rỗng nếu không biết.
+     */
+    public Optional<Member> byLogin(String login) {
+        if (login == null || login.isBlank()) {
+            return Optional.empty();
+        }
+        String l = login.toLowerCase(Locale.ROOT);
+        Optional<String> alias = aliases.memberFor(new Person(login, l + "@users.noreply.github.com"));
+        if (alias.isPresent()) {
+            String key = "alias:" + alias.get();
+            return Optional.of(identities.keySet().stream().filter(m -> m.id().equals(key)).findFirst()
+                    .orElseGet(() -> new Member(key, alias.get(), false, false)));
+        }
+        return Optional.ofNullable(byLogin.get(l));
     }
 
     /** Thành viên và các danh tính đã được gộp vào. */
