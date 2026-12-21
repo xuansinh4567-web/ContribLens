@@ -1,0 +1,83 @@
+# Quy ước Git Flow: main chỉ nhận bản phát hành, develop là nhánh tích hợp; tính năng đi qua feature/*,
+# phát hành qua release/*, sửa gấp qua hotfix/*.
+policy:
+  name: "Git Flow"
+  version: 1
+
+defaults:
+  protected_branches: [main, develop]
+  ignore_authors: ["dependabot[bot]", "github-actions[bot]", "renovate[bot]"]
+
+rules:
+  - id: BR-NAME
+    type: branch-name
+    severity: minor
+    params:
+      pattern: "^(feature|bugfix|release|hotfix|support)/[a-z0-9][a-z0-9._-]{1,50}$"
+
+  - id: CM-FORMAT
+    type: commit-message-format
+    severity: minor
+
+  - id: CM-VAGUE
+    type: commit-message-vague
+    severity: minor
+
+  - id: NO-DIRECT-PUSH
+    type: no-direct-commit
+    severity: major
+    params:
+      branches: [main, develop]
+
+  - id: MERGE-STYLE
+    type: merge-commit-policy
+    severity: minor
+    params:
+      allowed: [merge]
+      branches: [main, develop]
+
+  - id: NO-WIP
+    type: wip-on-protected
+    severity: minor
+    params:
+      branches: [main, develop]
+
+  - id: COMMIT-SIZE
+    type: commit-size
+    severity: minor
+    params:
+      max_meaningful_lines: 800
+
+  - id: NO-SECRETS
+    type: secret-in-diff
+    severity: critical
+
+  - id: NO-FORBIDDEN-FILES
+    type: forbidden-path
+    severity: major
+    params:
+      patterns: ["**/.env", "**/node_modules/**", "**/target/**", "**/*.log", "**/.DS_Store"]
+
+  - id: LARGE-BINARY
+    type: large-binary
+    severity: minor
+
+  - id: BRANCH-LIFETIME
+    type: branch-lifetime
+    severity: minor
+    params:
+      max_days: 14
+
+  - id: STALE-BRANCH
+    type: stale-branch
+    severity: info
+    params:
+      max_days: 30
+
+  - id: TIMESTAMP
+    type: timestamp-anomaly
+    severity: info
+
+  - id: IDENTITY
+    type: identity-hygiene
+    severity: minor

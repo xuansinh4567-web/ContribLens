@@ -14,6 +14,7 @@
 
     <modules>
         <module>core</module>
+        <module>process</module>
         <module>cli</module>
         <module>bench</module>
         <module>spike</module>
@@ -41,6 +42,11 @@
             <dependency>
                 <groupId>com.contriblens</groupId>
                 <artifactId>contriblens-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.contriblens</groupId>
+                <artifactId>contriblens-process</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

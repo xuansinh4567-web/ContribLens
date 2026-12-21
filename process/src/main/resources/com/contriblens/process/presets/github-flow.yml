@@ -1,0 +1,77 @@
+# Quy ước GitHub Flow: main luôn chạy được, mọi thay đổi đi qua một nhánh ngắn hạn rồi merge bằng pull request.
+policy:
+  name: "GitHub Flow"
+  version: 1
+  # effective_from: 2026-09-15     # commit trước ngày này không bị xét
+  # approved_by: ["Trưởng nhóm"]
+
+defaults:
+  protected_branches: [main]
+  ignore_authors: ["dependabot[bot]", "github-actions[bot]", "renovate[bot]"]
+
+rules:
+  - id: BR-NAME
+    type: branch-name
+    severity: minor
+    params:
+      pattern: "^(feature|feat|fix|bugfix|hotfix|chore|docs|refactor|test|ci)/[a-z0-9][a-z0-9._-]{2,50}$"
+
+  - id: CM-FORMAT
+    type: commit-message-format
+    severity: minor
+
+  - id: CM-VAGUE
+    type: commit-message-vague
+    severity: minor
+
+  - id: NO-DIRECT-PUSH
+    type: no-direct-commit
+    severity: major
+
+  - id: MERGE-STYLE
+    type: merge-commit-policy
+    severity: minor
+    params:
+      allowed: [merge, squash]
+
+  - id: NO-WIP
+    type: wip-on-protected
+    severity: minor
+
+  - id: COMMIT-SIZE
+    type: commit-size
+    severity: minor
+    params:
+      max_meaningful_lines: 800
+
+  - id: NO-SECRETS
+    type: secret-in-diff
+    severity: critical
+
+  - id: NO-FORBIDDEN-FILES
+    type: forbidden-path
+    severity: major
+    params:
+      patterns: ["**/.env", "**/node_modules/**", "**/target/**", "**/*.log", "**/.DS_Store"]
+
+  - id: LARGE-BINARY
+    type: large-binary
+    severity: minor
+
+  - id: BRANCH-LIFETIME
+    type: branch-lifetime
+    severity: minor
+    params:
+      max_days: 7
+
+  - id: STALE-BRANCH
+    type: stale-branch
+    severity: info
+
+  - id: TIMESTAMP
+    type: timestamp-anomaly
+    severity: info
+
+  - id: IDENTITY
+    type: identity-hygiene
+    severity: minor

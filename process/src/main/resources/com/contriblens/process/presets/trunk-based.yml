@@ -1,0 +1,65 @@
+# Quy ước trunk-based: commit nhỏ, được commit thẳng vào main, nhánh (nếu có) sống dưới 2 ngày.
+policy:
+  name: "Trunk-based"
+  version: 1
+
+defaults:
+  protected_branches: [main]
+  ignore_authors: ["dependabot[bot]", "github-actions[bot]", "renovate[bot]"]
+
+rules:
+  - id: CM-FORMAT
+    type: commit-message-format
+    severity: minor
+
+  - id: CM-VAGUE
+    type: commit-message-vague
+    severity: minor
+
+  - id: COMMIT-SIZE
+    type: commit-size
+    severity: minor
+    params:
+      max_meaningful_lines: 400
+
+  - id: NO-WIP
+    type: wip-on-protected
+    severity: minor
+
+  - id: NO-SECRETS
+    type: secret-in-diff
+    severity: critical
+
+  - id: NO-FORBIDDEN-FILES
+    type: forbidden-path
+    severity: major
+    params:
+      patterns: ["**/.env", "**/node_modules/**", "**/target/**", "**/*.log", "**/.DS_Store"]
+
+  - id: LARGE-BINARY
+    type: large-binary
+    severity: minor
+
+  - id: BRANCH-LIFETIME
+    type: branch-lifetime
+    severity: minor
+    params:
+      max_days: 2
+
+  - id: STALE-BRANCH
+    type: stale-branch
+    severity: info
+    params:
+      max_days: 7
+
+  - id: FIX-STORM
+    type: fix-storm
+    severity: info
+
+  - id: TIMESTAMP
+    type: timestamp-anomaly
+    severity: info
+
+  - id: IDENTITY
+    type: identity-hygiene
+    severity: minor

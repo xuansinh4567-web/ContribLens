@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.contriblens</groupId>
+        <artifactId>contriblens-parent</artifactId>
+        <version>0.2.0</version>
+    </parent>
+
+    <artifactId>contriblens-process</artifactId>
+    <name>ContribLens Process</name>
+    <description>Kiểm tra quy trình làm việc theo bộ quy tắc .contriblens.yml: tên nhánh, commit message, commit thẳng vào nhánh chính, lộ khóa bí mật… chỉ cần lịch sử git.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.contriblens</groupId>
+            <artifactId>contriblens-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-yaml</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

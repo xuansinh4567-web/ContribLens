@@ -1,0 +1,80 @@
+# Quy ước cho đồ án sinh viên: như GitHub Flow nhưng nới ngưỡng kích thước commit, và có quy tắc chống dồn việc sát
+# hạn nộp (bỏ dấu # ở khối DEADLINE rồi ghi các mốc nộp của môn).
+policy:
+  name: "Đồ án sinh viên"
+  version: 1
+  # effective_from: 2026-09-15     # ngày nhóm thống nhất quy ước
+  # approved_by: ["Giảng viên", "Trưởng nhóm"]
+
+defaults:
+  protected_branches: [main]
+  ignore_authors: ["dependabot[bot]", "github-actions[bot]", "renovate[bot]"]
+
+rules:
+  - id: BR-NAME
+    type: branch-name
+    severity: minor
+    params:
+      pattern: "^(feature|feat|fix|bugfix|hotfix|chore|docs|refactor|test)/[a-z0-9][a-z0-9._-]{2,50}$"
+
+  - id: CM-FORMAT
+    type: commit-message-format
+    severity: minor
+
+  - id: CM-VAGUE
+    type: commit-message-vague
+    severity: minor
+
+  - id: NO-DIRECT-PUSH
+    type: no-direct-commit
+    severity: major
+
+  - id: NO-WIP
+    type: wip-on-protected
+    severity: minor
+
+  - id: COMMIT-SIZE
+    type: commit-size
+    severity: minor
+    params:
+      max_meaningful_lines: 1500
+
+  - id: NO-SECRETS
+    type: secret-in-diff
+    severity: critical
+
+  - id: NO-FORBIDDEN-FILES
+    type: forbidden-path
+    severity: major
+    params:
+      patterns: ["**/.env", "**/node_modules/**", "**/target/**", "**/*.log", "**/.DS_Store"]
+
+  - id: LARGE-BINARY
+    type: large-binary
+    severity: minor
+
+  - id: BRANCH-LIFETIME
+    type: branch-lifetime
+    severity: info
+    params:
+      max_days: 14
+
+  - id: FIX-STORM
+    type: fix-storm
+    severity: info
+
+  - id: TIMESTAMP
+    type: timestamp-anomaly
+    severity: info
+
+  - id: IDENTITY
+    type: identity-hygiene
+    severity: minor
+
+  # - id: DEADLINE
+  #   type: deadline-cramming
+  #   severity: minor
+  #   params:
+  #     deadlines: ["2026-10-20T23:59", "2026-11-30T23:59"]
+  #     hours: 48
+  #     max_share: 0.5
