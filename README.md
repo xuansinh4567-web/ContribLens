@@ -4,7 +4,7 @@
 
 Thay vì đếm commit hay đếm dòng, ContribLens so cây cú pháp (AST) của code trước và sau mỗi commit, lọc bỏ những thay đổi không có ý nghĩa (định dạng lại code, file sinh tự động, đổi tên hàng loạt…) và chỉ ra commit cụ thể làm bằng chứng cho mọi con số.
 
-> **Trạng thái:** xong lõi phân tích và dòng lệnh (giai đoạn A của [kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md)). Chưa có giao diện web, cảnh báo hằng tuần hay benchmark.
+> **Trạng thái:** xong lõi phân tích và dòng lệnh (giai đoạn A của [kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md), tag `v0.2-core`). Chưa có giao diện web, cảnh báo hằng tuần hay benchmark.
 
 ## Dùng thử
 
