@@ -9,6 +9,7 @@ import com.contriblens.process.policy.RuleSpec;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -23,15 +24,25 @@ public final class RuleContext {
     private final List<Commit> commits;
     private final List<Branch> branches;
     private final java.util.function.Predicate<Instant> window;
+    private final Map<String, Double> points;
 
     RuleContext(RepoFacts facts, Policy policy, Function<Person, Member> members, List<Commit> commits,
-                List<Branch> branches, java.util.function.Predicate<Instant> window) {
+                List<Branch> branches, java.util.function.Predicate<Instant> window, Map<String, Double> points) {
         this.window = window;
+        this.points = points;
         this.facts = facts;
         this.policy = policy;
         this.members = members;
         this.commits = List.copyOf(commits);
         this.branches = List.copyOf(branches);
+    }
+
+    /**
+     * Điểm đóng góp của từng commit (sha → tổng điểm, trước khi chia cho đồng tác giả) do phân tích đóng góp
+     * tính, hoặc rỗng khi chỉ chạy kiểm tra quy trình.
+     */
+    public java.util.Optional<Map<String, Double>> points() {
+        return java.util.Optional.ofNullable(points);
     }
 
     public RepoFacts facts() {

@@ -40,6 +40,15 @@ public final class ProcessChecker {
     }
 
     public ProcessReport check(RepoFacts facts, PolicyTimeline timeline, Aliases aliases, boolean mergeByName) {
+        return check(facts, timeline, aliases, mergeByName, null);
+    }
+
+    /**
+     * @param points điểm đóng góp theo commit (sha → điểm) từ phân tích đóng góp, cho các quy tắc đo khối lượng việc;
+     *               {@code null} khi không có
+     */
+    public ProcessReport check(RepoFacts facts, PolicyTimeline timeline, Aliases aliases, boolean mergeByName,
+                               Map<String, Double> points) {
         Set<Person> people = new LinkedHashSet<>();
         for (Commit c : facts.commits()) {
             people.add(c.author());
@@ -73,7 +82,7 @@ public final class ProcessChecker {
                 if (member && !last) {
                     continue;
                 }
-                RuleContext ctx = context(facts, p, resolver, t -> member || timeline.covers(index, t));
+                RuleContext ctx = context(facts, p, resolver, t -> member || timeline.covers(index, t), points);
                 rule.check(ctx, spec, new Rule.Sink() {
                     @Override
                     public void opportunity(String memberId, Subject subject) {
@@ -139,7 +148,7 @@ public final class ProcessChecker {
     }
 
     private static RuleContext context(RepoFacts facts, Policy p, IdentityResolver resolver,
-                                       java.util.function.Predicate<Instant> window) {
+                                       java.util.function.Predicate<Instant> window, Map<String, Double> points) {
         java.util.function.Predicate<Instant> effective = t -> p.effectiveFrom() == null || !t.isBefore(p.effectiveFrom());
         java.util.function.Predicate<Instant> both = window.and(effective);
         List<Commit> commits = facts.commits().stream().filter(c -> both.test(c.authoredAt())).toList();
@@ -148,7 +157,7 @@ public final class ProcessChecker {
                     : b.last().map(Commit::authoredAt).orElse(null);
             return t != null && both.test(t);
         }).toList();
-        return new RuleContext(facts, p, resolver::resolve, commits, branches, both);
+        return new RuleContext(facts, p, resolver::resolve, commits, branches, both, points);
     }
 
     /** Miễn trừ của phiên bản đã sinh ra vi phạm hoặc của phiên bản mới nhất (miễn trừ thường được thêm sau). */

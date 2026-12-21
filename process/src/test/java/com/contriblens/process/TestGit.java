@@ -23,6 +23,15 @@ public final class TestGit implements AutoCloseable {
         this.git = git;
     }
 
+    /** Mã commit trên nhánh hiện tại của repo, cũ trước. */
+    public static java.util.List<String> log(Path dir) throws Exception {
+        try (Git g = Git.open(dir.toFile())) {
+            java.util.List<String> out = new java.util.ArrayList<>();
+            g.log().call().forEach(c -> out.add(0, c.name()));
+            return out;
+        }
+    }
+
     public static TestGit init(Path dir) throws Exception {
         return new TestGit(dir, Git.init().setDirectory(dir.toFile()).setInitialBranch("main").call());
     }
