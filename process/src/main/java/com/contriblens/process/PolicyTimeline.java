@@ -12,7 +12,8 @@ import java.util.List;
 public record PolicyTimeline(List<Entry> entries) {
 
     /**
-     * @param from lúc phiên bản bắt đầu có hiệu lực (thời điểm commit sửa file policy), {@code null} với phiên bản đầu
+     * @param from lúc phiên bản bắt đầu có hiệu lực (lúc thay đổi file policy vào nhánh), {@code null} nếu không biết;
+     *             với phiên bản đầu chỉ để ghi lại, commit có trước đó vẫn xét theo phiên bản đầu
      * @param commit commit chứa phiên bản này, {@code null} nếu policy được đưa vào từ file bên ngoài
      */
     public record Entry(Instant from, String commit, Policy policy) {

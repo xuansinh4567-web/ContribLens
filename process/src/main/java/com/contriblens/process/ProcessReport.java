@@ -59,6 +59,14 @@ public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyV
                                    int critical) {
     }
 
+    /** Thêm ghi chú lên đầu, vd. phiên bản policy bị bỏ qua khi đọc lịch sử. */
+    public ProcessReport withNotes(List<String> extra) {
+        List<String> all = new java.util.ArrayList<>(extra);
+        all.addAll(notes);
+        return new ProcessReport(fingerprint, branch, policies, rules, members, findings, tallies, ruleCompliance,
+                memberCompliance, all);
+    }
+
     public ProcessReport {
         policies = List.copyOf(policies);
         rules = List.copyOf(rules);
