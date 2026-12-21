@@ -35,6 +35,12 @@ final class CommitScorer {
     /** Thân method ngắn hơn ngưỡng này (số câu lệnh) không bị coi là nhân bản: quá dễ trùng một cách tự nhiên. */
     static final int MIN_DUPLICATE_STATEMENTS = 3;
 
+    /** File mới có ít nhất chừng này dòng đủ dài mới được so với file đã có. */
+    static final int MIN_COPY_LINES = 8;
+
+    /** Tỉ lệ dòng của file mới có trong một file đã có để coi là chép gần nguyên. */
+    static final double COPY_SHARE = 0.8;
+
     private final GitRepository repo;
     private final FileClassifier classifier;
     private final Weights weights;
@@ -255,7 +261,56 @@ final class CommitScorer {
                 sizes.put(sizeKey(f), sizeOf(full));
             }
         });
-        return new Prepared(c, done, diffs, found, movedAway, movedIn, sizes, List.of());
+        List<String> notes = new ArrayList<>();
+        return new Prepared(c, done, copiedFiles(c, java, diffs, notes), found, movedAway, movedIn, sizes, notes);
+    }
+
+    /**
+     * File code mới mà phần lớn dòng (bỏ khoảng trắng, không kể tên class) đã có trong một file cùng loại ở commit cha:
+     * cả file được tính như code nhân bản. Method chép lẻ đã được bắt theo thân method; bước này bắt cả file chép rồi
+     * đổi tên, gồm cả trường, method ngắn và chú thích mà so thân method bỏ qua.
+     */
+    private List<Diffed> copiedFiles(CommitInfo c, List<SyntaxFile> files, List<Diffed> diffs, List<String> notes) {
+        if (c.parents().isEmpty()) {
+            return diffs;
+        }
+        List<Diffed> out = new ArrayList<>(diffs);
+        Map<String, Map<String, Set<String>>> byExt = new HashMap<>();
+        for (int k = 0; k < files.size(); k++) {
+            SyntaxFile j = files.get(k);
+            Diffed d = diffs.get(k);
+            FileChange f = j.change();
+            if (f.type() != FileChange.Type.ADD || !j.fc().kind().isCode() || d.diff().parseFailed() || j.after() == null) {
+                continue;
+            }
+            Set<String> mine = GitRepository.fingerprintLines(j.after(), f.newPath());
+            if (mine.size() < MIN_COPY_LINES) {
+                continue;
+            }
+            String name = f.newPath().substring(f.newPath().lastIndexOf('/') + 1);
+            String ext = name.contains(".") ? name.substring(name.lastIndexOf('.')).toLowerCase(java.util.Locale.ROOT) : name;
+            Map<String, Set<String>> existing = byExt.computeIfAbsent(ext, e -> repo.fingerprints(c.parents().get(0), e));
+            String best = null;
+            int bestCount = 0;
+            for (var e : existing.entrySet()) {
+                int n = 0;
+                for (String line : mine) {
+                    if (e.getValue().contains(line)) {
+                        n++;
+                    }
+                }
+                if (n > bestCount) {
+                    best = e.getKey();
+                    bestCount = n;
+                }
+            }
+            if (best != null && bestCount >= COPY_SHARE * mine.size()) {
+                out.set(k, new Diffed(d.change(), d.fc(), d.diff().reclassifyAll(UnitKind.DUPLICATE)));
+                notes.add("File chép gần nguyên từ " + best + " (" + Math.round(100.0 * bestCount / mine.size())
+                        + "% dòng giống), tính như code nhân bản, hệ số " + fmt(weights.duplicate()) + ": " + f.newPath());
+            }
+        }
+        return out;
     }
 
     /** Chấm cả commit một lần, như {@link #prepare} rồi {@link #finish}. */

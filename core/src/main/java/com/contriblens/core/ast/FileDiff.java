@@ -70,6 +70,18 @@ public record FileDiff(List<ChangeUnit> units, int moves, boolean parseFailed,
         return new FileDiff(changed, moves, parseFailed, addedMethods, removedMethods);
     }
 
+    /**
+     * Đổi loại mọi đơn vị code và Javadoc được thêm (không gồm đơn vị bị xóa) thành {@code kind}: dùng cho file mới
+     * chép gần nguyên từ file đã có.
+     */
+    public FileDiff reclassifyAll(UnitKind kind) {
+        List<ChangeUnit> changed = units.stream()
+                .map(u -> !u.deleted() && (CODE.contains(u.kind()) || u.kind() == UnitKind.JAVADOC)
+                        ? new ChangeUnit(kind, u.nodeType(), u.owner(), u.deleted()) : u)
+                .toList();
+        return new FileDiff(changed, moves, parseFailed, addedMethods, removedMethods);
+    }
+
     /** Đơn vị thuộc một trong các hàm đã cho, kể cả hàm lồng bên trong nó (vd. handler trong component). */
     private static boolean ownedBy(String owner, Set<String> owners) {
         if (owners.contains(owner)) {

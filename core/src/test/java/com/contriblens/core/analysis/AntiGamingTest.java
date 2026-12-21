@@ -132,6 +132,38 @@ class AntiGamingTest {
     }
 
     @Test
+    void copyingAWholeClassUnderANewNameIsAlmostWorthless() throws Exception {
+        String bigger = ORDER.replace("    public String label(int[] prices) {", """
+                    private final java.util.List<String> history = new java.util.ArrayList<>();
+
+                    public void remember(String entry) {
+                        history.add(entry);
+                    }
+
+                    public String label(int[] prices) {""");
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write(ORDER_PATH, bigger).commit("An", "an@x.vn", "base");
+            t.write("src/main/java/shop/OrderServiceV2.java", bigger.replace("OrderService", "OrderServiceV2"))
+                    .commit("Binh", "binh@x.vn", "feat: v2");
+            t.write("src/main/java/shop/InvoiceService.java", bigger.replace("OrderService", "InvoiceService")
+                            .replace("sum += p;", "sum += p * 2;").replace("base / 10", "base / 8")
+                            .replace("history.add(entry);", "history.add(entry.trim());")
+                            .replace("\"Tổng: \"", "\"Hóa đơn: \""))
+                    .commit("Binh", "binh@x.vn", "feat: invoice");
+        }
+        AnalysisReport r = new Analyzer(options).analyze(dir);
+        CommitReport copy = r.commits().get(1);
+        FileReport f = copy.files().get(0);
+        assertEquals(0, f.units().getOrDefault(UnitKind.LOGIC, 0) + f.units().getOrDefault(UnitKind.STRUCTURE, 0),
+                f.units().toString());
+        assertTrue(copy.reasons().stream().anyMatch(s -> s.startsWith("File chép gần nguyên từ " + ORDER_PATH)),
+                copy.reasons().toString());
+        assertTrue(r.commits().get(2).reasons().stream().noneMatch(s -> s.startsWith("File chép")),
+                "sửa nhiều dòng sau khi chép thì không còn là chép nguyên: " + r.commits().get(2).reasons());
+        assertTrue(copy.contribution().total() < 0.25 * r.commits().get(0).contribution().total());
+    }
+
+    @Test
     void shortMethodsAreNotFlaggedAsDuplicates() throws Exception {
         String reportAfter = REPORT.replace("    }\n}\n", "    }\n\n    public String footer() {\n        return \"Báo cáo\";\n    }\n}\n");
         CommitReport c = twoCommits(ORDER, reportAfter).commits().get(1);

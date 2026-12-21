@@ -312,6 +312,59 @@ public final class GitRepository implements AutoCloseable {
         return dot < 0 ? name : name.substring(dot);
     }
 
+    /** File lớn hơn chừng này byte không được lấy làm bản gốc để so file chép. */
+    static final int MAX_FINGERPRINT_BYTES = 512 * 1024;
+
+    private final java.util.concurrent.ConcurrentHashMap<String, java.util.Set<String>> fingerprints =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Các dòng đủ dài của một file, đã bỏ khoảng trắng và thay tên file (không đuôi, vd. tên class) bằng {@code §}: hai
+     * file giống nhau trừ tên class cho cùng một tập dòng.
+     */
+    public static java.util.Set<String> fingerprintLines(String content, String path) {
+        String name = path.substring(path.lastIndexOf('/') + 1);
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        java.util.Set<String> out = new java.util.HashSet<>();
+        content.lines().map(GitRepository::squeeze).filter(l -> l.length() >= COPY_EVIDENCE_CHARS)
+                .map(l -> base.length() >= 3 ? l.replace(base, "§") : l).forEach(out::add);
+        return out;
+    }
+
+    /**
+     * {@link #fingerprintLines} của mọi file đuôi {@code ext} (vd. {@code .java}) ở commit {@code sha}, theo đường dẫn.
+     * Kết quả theo blob được giữ lại giữa các lần gọi. Gọi song song được.
+     */
+    public Map<String, java.util.Set<String>> fingerprints(String sha, String ext) {
+        Map<String, java.util.Set<String>> out = new java.util.TreeMap<>();
+        try (RevWalk walk = new RevWalk(repo); TreeWalk tw = new TreeWalk(repo)) {
+            tw.reset(walk.parseCommit(ObjectId.fromString(sha)).getTree());
+            tw.setRecursive(true);
+            while (tw.next()) {
+                String path = tw.getPathString();
+                if (!extension(path).equals(ext)) {
+                    continue;
+                }
+                String blob = tw.getObjectId(0).name();
+                java.util.Set<String> lines = fingerprints.get(blob + ":" + path.substring(path.lastIndexOf('/') + 1));
+                if (lines == null) {
+                    org.eclipse.jgit.lib.ObjectLoader loader = repo.open(tw.getObjectId(0));
+                    byte[] content = loader.getSize() > MAX_FINGERPRINT_BYTES ? null : loader.getCachedBytes();
+                    lines = content == null || isBinary(content) ? java.util.Set.of()
+                            : java.util.Set.copyOf(fingerprintLines(new String(content, StandardCharsets.UTF_8), path));
+                    fingerprints.put(blob + ":" + path.substring(path.lastIndexOf('/') + 1), lines);
+                }
+                if (!lines.isEmpty()) {
+                    out.put(path, lines);
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out;
+    }
+
     /** Dòng bỏ hết khoảng trắng: so như {@link RawTextComparator#WS_IGNORE_ALL}. */
     private static String squeeze(String line) {
         StringBuilder b = new StringBuilder(line.length());
