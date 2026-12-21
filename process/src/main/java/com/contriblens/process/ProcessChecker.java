@@ -144,7 +144,9 @@ public final class ProcessChecker {
         }
         return new ProcessReport(
                 new ProcessReport.Fingerprint(facts.head(), timeline.latest().sha256(), ProcessReport.ENGINE_VERSION),
-                facts.target(), versions, List.copyOf(ruleInfo.values()), members, result, tallies, notes);
+                facts.target(), versions, List.copyOf(ruleInfo.values()), members, result, tallies,
+                Compliance.byRule(List.copyOf(ruleInfo.values()), tallies),
+                Compliance.byMember(List.copyOf(ruleInfo.values()), tallies, result), notes);
     }
 
     private static RuleContext context(RepoFacts facts, Policy p, IdentityResolver resolver,

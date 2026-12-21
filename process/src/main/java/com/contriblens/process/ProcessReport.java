@@ -8,7 +8,9 @@ import java.util.List;
  * Kết quả kiểm tra quy trình. Cùng dấu vân tay (HEAD, policy, phiên bản bộ kiểm tra) thì báo cáo giống hệt từng byte.
  */
 public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyVersion> policies, List<RuleInfo> rules,
-                            List<MemberInfo> members, List<Finding> findings, List<Tally> tallies, List<String> notes) {
+                            List<MemberInfo> members, List<Finding> findings, List<Tally> tallies,
+                            List<RuleCompliance> ruleCompliance, List<MemberCompliance> memberCompliance,
+                            List<String> notes) {
 
     /** Phiên bản bộ kiểm tra quy trình; đổi khi cách phát hiện của quy tắc thay đổi. */
     public static final String ENGINE_VERSION = "0.4.0";
@@ -29,8 +31,32 @@ public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyV
     public record MemberInfo(String id, String name) {
     }
 
-    /** Số lần xét, số vi phạm (chưa miễn) và số vi phạm đã miễn của một người với một quy tắc. */
-    public record Tally(String ruleId, String memberId, int opportunities, int findings, int waived) {
+    /**
+     * Số lần xét, số vi phạm (chưa miễn) và số vi phạm đã miễn của một người với một quy tắc.
+     *
+     * @param compliance {@code 1 − findings / opportunities}; vi phạm đã miễn không tính; {@code null} khi chưa được xét
+     */
+    public record Tally(String ruleId, String memberId, int opportunities, int findings, int waived, Double compliance) {
+
+        public Tally(String ruleId, String memberId, int opportunities, int findings, int waived) {
+            this(ruleId, memberId, opportunities, findings, waived, Compliance.rate(findings, opportunities));
+        }
+    }
+
+    /** Một quy tắc trên cả nhóm. */
+    public record RuleCompliance(String ruleId, Severity severity, int opportunities, int findings, int waived,
+                                 Double compliance) {
+    }
+
+    /**
+     * Tóm tắt một người, chỉ để tham khảo: bảng theo quy tắc mới là kết quả chính.
+     *
+     * @param compliance {@code 1 − Σ(trọng số × vi phạm) / Σ(trọng số × lần xét)} trên các quy tắc người đó được xét;
+     *                   trọng số theo mức độ (info 0, minor 1, major 3, critical 5); {@code null} nếu chỉ có quy tắc info
+     * @param critical số vi phạm mức critical chưa miễn, luôn hiện đầu báo cáo dù tỉ lệ cao
+     */
+    public record MemberCompliance(String memberId, int opportunities, int findings, int waived, Double compliance,
+                                   int critical) {
     }
 
     public ProcessReport {
@@ -39,6 +65,8 @@ public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyV
         members = List.copyOf(members);
         findings = List.copyOf(findings);
         tallies = List.copyOf(tallies);
+        ruleCompliance = List.copyOf(ruleCompliance);
+        memberCompliance = List.copyOf(memberCompliance);
         notes = List.copyOf(notes);
     }
 }
