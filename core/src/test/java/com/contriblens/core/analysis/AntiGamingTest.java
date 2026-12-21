@@ -164,6 +164,21 @@ class AntiGamingTest {
     }
 
     @Test
+    void generatedSampleDataIsCappedPerCommit() throws Exception {
+        StringBuilder seed = new StringBuilder();
+        for (int i = 0; i < 2000; i++) {
+            seed.append("INSERT INTO booking (id, note) VALUES (").append(i).append(", 'row ").append(i).append("');\n");
+        }
+        try (TestRepo t = TestRepo.init(dir)) {
+            t.write(ORDER_PATH, ORDER).commit("An", "an@x.vn", "base");
+            t.write("src/main/resources/db/seed-demo.sql", seed.toString()).commit("Binh", "binh@x.vn", "chore: demo data");
+        }
+        CommitReport c = new Analyzer(options).analyze(dir).commits().get(1);
+        assertEquals(Weights.defaults().dataCapPerCommit(), c.contribution().data(), 1e-9, c.reasons().toString());
+        assertTrue(c.reasons().stream().anyMatch(s -> s.startsWith("Dữ liệu mẫu được 100 điểm")), c.reasons().toString());
+    }
+
+    @Test
     void shortMethodsAreNotFlaggedAsDuplicates() throws Exception {
         String reportAfter = REPORT.replace("    }\n}\n", "    }\n\n    public String footer() {\n        return \"Báo cáo\";\n    }\n}\n");
         CommitReport c = twoCommits(ORDER, reportAfter).commits().get(1);

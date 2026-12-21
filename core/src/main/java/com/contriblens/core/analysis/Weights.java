@@ -19,16 +19,18 @@ import com.contriblens.core.ast.UnitKind;
  * @param markup mỗi phần tử JSX thêm, xóa hoặc sửa
  * @param style mỗi thuộc tính giao diện JSX (className, style, sx…) hoặc khai báo CSS
  * @param data mỗi giá trị hằng trong object, mảng ở ngoài hàm (cấu hình, bản dịch, dữ liệu mẫu)
+ * @param dataCapPerCommit tối đa điểm dữ liệu cho một commit: sinh hàng nghìn dòng seed hay bản dịch không tốn công
+ *                         tương ứng
  * @param deletion hệ số cho code, dòng bị xóa mà không viết gì thay vào, nhân với trọng số của loại đó. Mặc định 0:
  *                 xóa không được điểm, chỉ được ghi ở chiều Dọn dẹp
  */
 public record Weights(double logic, double structure, double boilerplate, double testWithoutAssert,
                       double duplicate, double javadoc, double otherCodeLine, double configLine,
                       double docLine, double refactoring, double refactoringCapPerCommit,
-                      double markup, double style, double data, double deletion) {
+                      double markup, double style, double data, double dataCapPerCommit, double deletion) {
 
     public static Weights defaults() {
-        return new Weights(1.0, 0.5, 0.1, 0.1, 0.1, 1.0, 0.5, 0.2, 0.2, 1.0, 10.0, 0.5, 0.1, 0.05, 0.0);
+        return new Weights(1.0, 0.5, 0.1, 0.1, 0.1, 1.0, 0.5, 0.2, 0.2, 1.0, 10.0, 0.5, 0.1, 0.05, 5.0, 0.0);
     }
 
     /** Trọng số của một đơn vị code; Javadoc được tính riêng vào chiều Tài liệu. */

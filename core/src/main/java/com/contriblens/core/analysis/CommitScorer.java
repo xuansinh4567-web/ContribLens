@@ -375,6 +375,7 @@ final class CommitScorer {
 
         freshDeletes(c, memberId, done, reasons);
         capChurn(c, memberId, done, reasons);
+        capData(done, reasons);
         List<FileReport> files = new ArrayList<>(done.values());
         Contribution total = Contribution.ZERO;
         for (FileReport f : files) {
@@ -513,6 +514,25 @@ final class CommitScorer {
      * không vượt quá điểm của bản lớn nhất của file trong khoảng đó, nếu viết bản ấy từ đầu. Viết đi viết lại cùng
      * một phần vì thế chỉ được tính một lần. Chỉ áp dụng cho code.
      */
+    /** Điểm dữ liệu của cả commit không vượt {@link Weights#dataCapPerCommit()}; các file được giảm theo cùng tỉ lệ. */
+    private void capData(Map<FileChange, FileReport> done, List<String> reasons) {
+        double data = done.values().stream().filter(java.util.Objects::nonNull).mapToDouble(r -> r.contribution().data()).sum();
+        double cap = weights.dataCapPerCommit();
+        if (data <= cap + 1e-9) {
+            return;
+        }
+        double k = cap / data;
+        for (var e : done.entrySet()) {
+            FileReport r = e.getValue();
+            if (r != null && r.contribution().data() > 0) {
+                Contribution c = r.contribution();
+                e.setValue(r.withContribution(r.units(),
+                        new Contribution(c.volume(), c.tests(), c.docs(), c.ui(), c.data() * k, c.cleanup())));
+            }
+        }
+        reasons.add("Dữ liệu mẫu được " + fmt(data) + " điểm, chỉ tính tối đa " + fmt(cap) + " điểm mỗi commit");
+    }
+
     private void capChurn(CommitInfo c, String memberId, Map<FileChange, FileReport> done, List<String> reasons) {
         List<String> capped = new ArrayList<>();
         for (var e : done.entrySet()) {

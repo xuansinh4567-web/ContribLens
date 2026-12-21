@@ -31,7 +31,7 @@ class SensitivityTest {
         List<Sensitivity.Variant> seen = new ArrayList<>();
         Sensitivity.Result r = b.sensitivity(seen::add);
         assertEquals(2, r.members());
-        assertEquals(28, r.variants().size(), "14 trọng số khác 0, mỗi trọng số hai hệ số");
+        assertEquals(30, r.variants().size(), "15 trọng số khác 0, mỗi trọng số hai hệ số");
         assertEquals(seen, r.variants());
         assertTrue(r.variants().stream().noneMatch(v -> v.weight().equals("deletion")));
         assertTrue(r.min() <= r.median());
