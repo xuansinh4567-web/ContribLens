@@ -1,0 +1,81 @@
+package com.contriblens.process;
+
+import com.contriblens.core.git.Person;
+import com.contriblens.core.identity.Member;
+import com.contriblens.process.RepoFacts.Branch;
+import com.contriblens.process.RepoFacts.Commit;
+import com.contriblens.process.policy.Policy;
+import com.contriblens.process.policy.RuleSpec;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * Những gì một quy tắc được xem: các commit và nhánh thuộc khoảng hiệu lực của phiên bản policy đang xét, đã bỏ tác giả
+ * được miễn (bot, {@code ignore_authors}) và commit trước {@code effective_from}.
+ */
+public final class RuleContext {
+
+    private final RepoFacts facts;
+    private final Policy policy;
+    private final Function<Person, Member> members;
+    private final List<Commit> commits;
+    private final List<Branch> branches;
+
+    RuleContext(RepoFacts facts, Policy policy, Function<Person, Member> members, List<Commit> commits,
+                List<Branch> branches) {
+        this.facts = facts;
+        this.policy = policy;
+        this.members = members;
+        this.commits = List.copyOf(commits);
+        this.branches = List.copyOf(branches);
+    }
+
+    public RepoFacts facts() {
+        return facts;
+    }
+
+    public Policy policy() {
+        return policy;
+    }
+
+    /** Commit của nhánh được xét trong khoảng hiệu lực, kể cả merge commit. */
+    public List<Commit> commits() {
+        return commits;
+    }
+
+    /** Nhánh làm việc thuộc khoảng hiệu lực (theo lúc merge, hoặc commit cuối nếu chưa merge). */
+    public List<Branch> branches() {
+        return branches;
+    }
+
+    /** Mã thành viên của một danh tính git, {@code null} nếu là bot hoặc bị bỏ qua theo policy. */
+    public String memberOf(Person p) {
+        if (ignored(p)) {
+            return null;
+        }
+        Member m = members.apply(p);
+        return m == null || m.bot() ? null : m.id();
+    }
+
+    boolean ignored(Person p) {
+        for (String s : policy.ignoreAuthors()) {
+            if (s.equalsIgnoreCase(p.name()) || s.equalsIgnoreCase(p.email())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Nhánh được bảo vệ mà quy tắc áp dụng: tham số {@code branches} nếu có, không thì của policy. */
+    public List<String> protectedBranches(RuleSpec spec) {
+        List<String> own = spec.strings("branches");
+        return own.isEmpty() ? policy.protectedBranches() : own;
+    }
+
+    /** Mốc "hiện tại" cố định: thời điểm commit của HEAD. */
+    public Instant now() {
+        return facts.now();
+    }
+}

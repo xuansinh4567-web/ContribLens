@@ -1,0 +1,20 @@
+package com.contriblens.process;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Cài đặt của các loại quy tắc trong danh mục. */
+public final class Rules {
+
+    private Rules() {
+    }
+
+    public static Map<String, Rule> all() {
+        Map<String, Rule> m = new LinkedHashMap<>();
+        for (Rule r : List.<Rule>of()) {
+            m.put(r.type(), r);
+        }
+        return m;
+    }
+}

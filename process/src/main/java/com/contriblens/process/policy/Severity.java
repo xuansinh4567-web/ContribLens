@@ -18,6 +18,7 @@ public enum Severity {
         this.label = label;
     }
 
+    @com.fasterxml.jackson.annotation.JsonValue
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
