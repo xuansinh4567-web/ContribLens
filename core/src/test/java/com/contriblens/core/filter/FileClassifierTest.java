@@ -100,6 +100,23 @@ class FileClassifierTest {
     }
 
     @Test
+    void librariesAreRecognisedByTheirLicenseBanner() {
+        String oneLine = "/*! Tablekit v2.4.1 | (c) 2024 Tablekit contributors | MIT License */\n(function () {\n})();\n";
+        assertEquals(IgnoreReason.DEPENDENCY,
+                classifier.classify("src/main/resources/static/plugins/tablekit.js", false, oneLine).reason());
+        String block = "/*!\n * Chartkit v3.2.0\n * Released under the MIT License\n */\n.chart { color: red; }\n";
+        assertEquals(IgnoreReason.DEPENDENCY, classifier.classify("public/css/chartkit.css", false, block).reason());
+        String tag = "/**\n * @license Gridkit 1.0\n */\nexport const grid = 1;\n";
+        assertEquals(IgnoreReason.DEPENDENCY, classifier.classify("src/lib/grid.js", false, tag).reason());
+
+        String own = "/*! Main script of the booking page */\nfunction book() {\n}\n";
+        assertEquals(FileKind.OTHER_CODE, classifier.classify("static/js/booking.js", false, own).kind());
+        String apache = "/*\n * Copyright 2012-2019 the original author or authors.\n * Licensed under the Apache License\n */\n"
+                + "package x;\nclass A {}\n";
+        assertEquals(FileKind.JAVA, classifier.classify("src/main/java/x/A.java", false, apache).kind());
+    }
+
+    @Test
     void compactHandWrittenCssIsCodeButLargeMinifiedCssIsNot() {
         String compact = ".tx-page{display:grid;gap:18px}".repeat(200);
         assertEquals(FileKind.OTHER_CODE, classifier.classify("src/features/tx/transactions.css", false, compact).kind());
