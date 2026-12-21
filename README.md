@@ -4,7 +4,7 @@
 
 Thay vì đếm commit hay đếm dòng, ContribLens so cây cú pháp (AST) của code trước và sau mỗi commit, lọc bỏ những thay đổi không có ý nghĩa (định dạng lại code, file sinh tự động, đổi tên hàng loạt…) và chỉ ra commit cụ thể làm bằng chứng cho mọi con số.
 
-> **Trạng thái:** xong lõi phân tích và dòng lệnh (giai đoạn A của [kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md), tag `v0.2-core`). Chưa có giao diện web, cảnh báo hằng tuần hay benchmark.
+> **Trạng thái:** xong lõi phân tích, dòng lệnh, benchmark chống thổi phồng và phần kiểm tra quy trình làm việc của nhóm (giai đoạn A, B, C của [kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md)). Chưa có dữ liệu GitHub, giao diện web hay cảnh báo hằng tuần.
 
 ## Dùng thử
 
@@ -57,10 +57,10 @@ Những gì không được tính hoặc tính rất ít:
 - Đổi tên (theo RefactoringMiner): các chỗ sửa vì đổi tên tính 0, mỗi refactoring được 1 điểm, tối đa 10 mỗi commit.
 - File chuyển chỗ mà git không nhận là đổi tên (xóa ở chỗ này, thêm file giống trên 70% ở chỗ khác, trong vòng 7 ngày): bản xóa 0, bản thêm chỉ tính phần khác.
 - Viết đi viết lại cùng một file: trong 14 ngày, điểm của một người trên một file không vượt quá điểm của bản lớn nhất của file đó.
-- Method chỉ chuyển sang chỗ khác: 0. Method chép lại thân của method đã có (từ 3 câu lệnh, kể cả khi đổi tên biến): hệ số 0,1.
+- Method chỉ chuyển sang chỗ khác: 0. Method chép lại thân của method đã có (từ 3 câu lệnh, kể cả khi đổi tên biến): hệ số 0,1. File mới chép gần nguyên một file đã có (từ 80% dòng giống, kể cả khi đổi tên class): cả file hệ số 0,1.
 - Getter, setter, equals, hashCode, toString, constructor chỉ gán field: hệ số 0,1.
 - Hàm test không có assert: hệ số 0,1.
-- Dữ liệu, không phải code: hệ số 0,05 mỗi dòng hoặc mỗi giá trị. Gồm file dịch (`i18n/messages.js`, `locales/vi.json`, `messages_vi.properties`…), file JSON/CSV/YAML trong thư mục `data/`, `fixtures/`, `seed/`…, câu lệnh `INSERT` trong file SQL (trong file seed như `V31__seed_users.sql` hay `data.sql` thì mọi câu lệnh sửa dữ liệu), và object hằng ngoài hàm trong JavaScript. Comment trong SQL không tính. Điểm này nằm ở cột Dữ liệu mẫu, không ở Khối lượng.
+- Dữ liệu, không phải code: hệ số 0,05 mỗi dòng hoặc mỗi giá trị. Gồm file dịch (`i18n/messages.js`, `locales/vi.json`, `messages_vi.properties`…), file JSON/CSV/YAML trong thư mục `data/`, `fixtures/`, `seed/`…, câu lệnh `INSERT` trong file SQL (trong file seed như `V31__seed_users.sql` hay `data.sql` thì mọi câu lệnh sửa dữ liệu), và object hằng ngoài hàm trong JavaScript. Comment trong SQL không tính. Điểm này nằm ở cột Dữ liệu mẫu, không ở Khối lượng, và mỗi commit được tối đa 5 điểm dữ liệu: sinh 5.000 dòng seed không tốn công tương ứng.
 - Xóa code: 0 (hệ số `deletion`). Phần bị xóa được ghi ở cột Dọn dẹp để việc bỏ code chết vẫn được thấy. Xóa file người khác vừa thêm chưa quá 7 ngày: không tính cả Dọn dẹp. Với file tính theo dòng, dòng sửa chỉ tính một lần (dòng mới), không tính thêm dòng cũ.
 - Commit và commit revert nó: cả hai 0.
 - Merge commit: chỉ tính các dòng không có ở nhánh nào, thường là phần tự viết khi giải quyết conflict, theo dòng, cho người merge. Lấy nguyên một phía hay giữ cả hai phía: 0. Merge không có conflict (như bấm nút merge trên GitHub): 0. Đoạn chép từ file khác đã có ở nhánh cha không tính. Dấu conflict (`<<<<<<<`, `=======`, `>>>>>>>`) bị commit lên được ghi lại. Cột Commit và Dòng vẫn không tính merge.
@@ -70,6 +70,18 @@ Commit có `Co-authored-by` được chia đều cho các tác giả.
 Cột **Có AI** là phần điểm của mỗi người đến từ commit có dấu vết trợ lý AI: AI (Claude, GitHub Copilot, Cursor, Codex, Gemini…) đứng tên tác giả hay `Co-authored-by`, hoặc dòng "Generated with …". Trợ lý AI không được chia điểm và không tính là thành viên. Báo cáo có mục riêng **Dấu vết trợ lý AI**: số commit có dấu vết theo từng trợ lý và người commit, và các file cấu hình AI (`CLAUDE.md`, `AGENTS.md`, `.agents/`, `.cursor/`, `.github/copilot-instructions.md`…) với mọi lần thêm, xóa và ai sửa bên trong. Danh sách trợ lý và mẫu nhận diện nằm ở [`ai-agents.txt`](core/src/main/resources/com/contriblens/core/identity/ai-agents.txt): thêm trợ lý mới chỉ cần thêm một dòng. Dấu vết chỉ có khi công cụ AI tự ghi và người commit không xóa: 0% không chứng minh là không dùng AI. Thành viên có phần trăm số dòng lớn hơn 3 lần phần trăm khối lượng cộng giao diện và dọn dẹp bị gắn cờ "Nghi thổi phồng" để giảng viên xem lại, không phải để trừ điểm tự động.
 
 **Giới hạn đã biết:** HTML, Vue, phần định nghĩa bảng trong SQL và các ngôn ngữ khác vẫn tính theo dòng (mục Phân tích thô của báo cáo cho biết repo có những ngôn ngữ nào như vậy); không nhận ra code do AI viết khi không có dấu vết trong commit; công việc ngoài git (thiết kế, họp, quản lý) không đo được; ai chuyển dấu `{` xuống dòng trên code của người khác vẫn được blame gán các dòng đó ở cột Sống sót; code chép trong merge mà có sửa định dạng (vd. thêm dấu `` ` `` quanh tên cột SQL) vẫn được tính như viết mới, giống commit thường.
+
+## Kiểm tra quy trình làm việc
+
+Nhóm ghi quy ước vào `.contriblens.yml` (tên nhánh, commit message, không commit thẳng vào `main`, không đẩy mật khẩu…). Lệnh `process` chấm lịch sử git theo quy ước đó, với 23 loại quy tắc. Mỗi vi phạm kèm bằng chứng, và quy tắc không hồi tố: commit được xét theo phiên bản quy ước có hiệu lực lúc nó được viết.
+
+```bash
+java -jar cli/target/contriblens.jar policy init --preset do-an-sinh-vien
+java -jar cli/target/contriblens.jar process <thư mục repo> --out report
+java -jar cli/target/contriblens.jar analyze <thư mục repo> --out report --with-process
+```
+
+Chi tiết từng quy tắc, cách tính tỉ lệ tuân thủ và giới hạn: [docs/quy-trinh.md](docs/quy-trinh.md).
 
 ## Tài liệu
 
@@ -81,10 +93,12 @@ Cột **Có AI** là phần điểm của mỗi người đến từ commit có 
 ## Cấu trúc
 
 ```
-core/   Lõi phân tích, Java thuần (không Spring): git, danh tính, lọc file, diff AST, chấm điểm
-cli/    Lệnh contriblens analyze, báo cáo JSON và HTML
-spike/  Mã thử kỹ thuật tuần 1 (dùng một lần)
-docs/   Kế hoạch và kết quả thử nghiệm
+core/     Lõi phân tích, Java thuần (không Spring): git, danh tính, lọc file, diff AST, chấm điểm
+process/  Kiểm tra quy trình: file quy ước, 23 loại quy tắc, tỉ lệ tuân thủ
+cli/      Lệnh analyze, process, policy; báo cáo JSON và HTML
+bench/    Benchmark chống thổi phồng: 17 chiêu, so với các cách đếm khác, phân tích độ nhạy trọng số
+spike/    Mã thử kỹ thuật tuần 1 (dùng một lần)
+docs/     Kế hoạch và kết quả thử nghiệm
 ```
 
 ## Build và test
