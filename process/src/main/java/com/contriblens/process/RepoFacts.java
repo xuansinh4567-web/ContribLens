@@ -362,6 +362,30 @@ public final class RepoFacts implements AutoCloseable {
                 rc.getCommitterIdent().getWhenAsInstant(), parents, rc.getFullMessage(), List.of());
     }
 
+    /** Một dòng được thêm: số dòng (từ 1) ở bản mới và nội dung. */
+    public record Line(int number, String text) {
+    }
+
+    /** Các dòng không trống được thêm hoặc sửa trong một file thay đổi; file bị xóa hay nhị phân trả về rỗng. */
+    public List<Line> addedLines(FileChange f) {
+        if (f.newBlob() == null || f.binary()) {
+            return List.of();
+        }
+        java.util.TreeSet<Integer> idx = new java.util.TreeSet<>();
+        git.lineChanges(f.oldBlob(), f.newBlob(), i -> 0, i -> {
+            idx.add(i);
+            return 0;
+        }, 1);
+        String[] lines = git.read(f.newBlob()).split("\n", -1);
+        List<Line> out = new ArrayList<>();
+        for (int i : idx) {
+            if (i < lines.length) {
+                out.add(new Line(i + 1, lines[i]));
+            }
+        }
+        return out;
+    }
+
     /** Kích thước nội dung (byte). */
     public long size(String blob) {
         try {

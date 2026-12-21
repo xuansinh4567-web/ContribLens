@@ -4,6 +4,7 @@ import com.contriblens.process.rules.BranchRules;
 import com.contriblens.process.rules.ContentRules;
 import com.contriblens.process.rules.MessageRules;
 import com.contriblens.process.rules.ProtectedBranchRules;
+import com.contriblens.process.rules.SecretRule;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,7 +25,7 @@ public final class Rules {
                 new ProtectedBranchRules.NoDirectCommit(), new ProtectedBranchRules.MergePolicy(),
                 new ProtectedBranchRules.SyncMerge(), new ProtectedBranchRules.WipOnProtected(),
                 new ContentRules.Size(), new ContentRules.MixedConcerns(), new ContentRules.ForbiddenPath(),
-                new ContentRules.LargeBinary())) {
+                new ContentRules.LargeBinary(), new SecretRule())) {
             m.put(r.type(), r);
         }
         return m;
