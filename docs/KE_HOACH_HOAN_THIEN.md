@@ -85,7 +85,7 @@ Repo đồ án React + Spring Boot, 463 commit, 4 thành viên. Kết quả chi 
 
 ## 1. Định vị sau khi mở rộng
 
-### 1.1 Đã có gì (kiểm tra ngày 19/12/2026)
+### 1.1 Đã có gì (kiểm tra ngày 19/12/2026, bổ sung 22/12/2026)
 
 | Công cụ | Làm được | Chưa làm |
 |---|---|---|
@@ -94,9 +94,19 @@ Repo đồ án React + Spring Boot, 463 commit, 4 thành viên. Kết quả chi 
 | **rhomboid** (UBC MDS) | Kiểm tra mỗi bài có tối thiểu 3 commit và commit message có nghĩa | Chỉ vài quy tắc cố định |
 | **GitSEED** (2024) | Chấm tự động qua GitLab CI, không phụ thuộc ngôn ngữ | Chấm bài lập trình, không chấm quy trình git |
 | **Fernandez-Gauna và cộng sự** (2023) | Chấm nhóm dựa trên thực hành DevOps trong một môn học | Quy trình cố định của môn đó |
+| **MIMANSA** (IIIT-Delhi, 2013) | Khai phá wiki, git và issue của 19 nhóm sinh viên: mức đóng góp cá nhân, chất lượng commit message, độ đều của commit, tuân thủ quy trình. **Gần nhất với ContribLens** | Theo phần tóm tắt: một nghiên cứu trên một khóa học, không nói tới quy ước riêng của từng nhóm, quy tắc pull request hay việc chống thổi phồng; không rõ công cụ có được phát hành không |
+| **Macák và cộng sự** (2021) | Khai phá quy trình từ git log của đồ án web sinh viên | Mô tả cách nhóm làm việc; phần tóm tắt không nói tới đánh giá từng người hay chấm theo quy ước |
+| **Schmitz, Feldmann, Moldt** (Đại học Hamburg, 2020) | Đối chiếu quy trình khai phá từ git và ticket với quy trình của phiếu bài tập (lưới Petri) để biết sớm nhóm nào cần giúp | Quy trình do môn học đặt, không phải do nhóm |
+| **LLM Contribution Summarization** (2025) | Dùng LLM tóm tắt đóng góp từng sinh viên theo tuần | Tóm tắt bằng lời, không đo và không kiểm tra quy trình |
 | **AutoVCS, TRACE, RepoSense** | Đo đóng góp (xem kế hoạch gốc, mục 1) | Không kiểm tra quy trình theo quy ước của nhóm |
 
-Kết quả tìm kiếm không thấy công cụ nào gộp cả ba: kiểm tra commit message, đặt tên branch và quy trình PR, theo quy ước riêng của từng nhóm, có thống kê theo người. **Cần kiểm tra lại kỹ hơn ở giai đoạn C** (tìm thêm trên ACM DL, IEEE Xplore với từ khóa "git workflow compliance", "process mining version control education").
+**Đo đóng góp cá nhân cùng với tuân thủ quy trình trong đồ án sinh viên không phải ý tưởng mới**: MIMANSA đã làm từ 2013. Một nghiên cứu ở Berkeley cũng đo mức tuân thủ quy trình agile được khuyến nghị (mới biết qua kết quả tìm kiếm, chưa đọc được bài). Phần ContribLens chưa thấy ở công trình nào đã tìm được:
+
+- quy tắc do chính nhóm viết, có phiên bản, có người duyệt và không áp ngược về trước;
+- mỗi vi phạm kèm bằng chứng và cách miễn trừ, chạy lại cho kết quả giống hệt;
+- phép đo đóng góp được thử với các chiêu thổi phồng.
+
+Giới hạn của lần tìm này: chỉ đọc phần tóm tắt, chưa tìm trong ACM DL và IEEE Xplore. Trước khi viết "điểm mới" vào báo cáo đồ án thì phải đọc toàn văn MIMANSA.
 
 ### 1.2 Điểm mới sau khi mở rộng
 
@@ -960,7 +970,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] Viết kết quả
 
 **Giai đoạn C** (`v0.4-process`)
-- [ ] Tìm thêm công trình liên quan (mục 1.1)
+- [x] Tìm thêm công trình liên quan (mục 1.1; còn phải đọc toàn văn MIMANSA)
 - [x] Mô hình policy, schema, preset
 - [x] Bộ kiểm tra, opportunity, finding, waiver
 - [x] Các nhóm quy tắc ở mục 5.3
@@ -1003,7 +1013,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 
 **Giai đoạn I** (`v1.0`)
 - [ ] Docker Compose
-- [ ] PDF
+- [x] PDF (in từ trình duyệt)
 - [ ] README, video demo, hướng dẫn sử dụng
 - [ ] Tổng hợp kết quả đánh giá
 
@@ -1015,6 +1025,10 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - P. Orvalho, M. Janota, V. Manquinho. *GitSEED: A Git-backed Automated Assessment Tool for Software Engineering and Programming Education.* arXiv:2409.07362. https://arxiv.org/abs/2409.07362
 - Fernandez-Gauna và cộng sự. Đánh giá tự động bài tập lập trình nhóm dựa trên thực hành DevOps. *International Journal of Educational Technology in Higher Education*, 2023. https://link.springer.com/10.1186/s41239-023-00386-6
 - *Opinionated practices for teaching reproducibility* (UBC MDS, công cụ rhomboid). arXiv:2109.13656. https://arxiv.org/pdf/2109.13656
+- M. Mittal (hướng dẫn: A. Sureka). *MIMANSA: process mining software repositories from student projects in an undergraduate software engineering course.* Luận văn thạc sĩ, IIIT-Delhi, 2013. https://repository.iiitd.edu.in/xmlui/handle/123456789/115
+- M. Macák, D. Krúžeková, S. Chren, B. Bühnová. *Using Process Mining for Git Log Analysis of Projects in a Software Development Course.* Education and Information Technologies, 2021. DOI 10.1007/s10639-021-10564-6
+- Schmitz, Feldmann, Moldt. Khai phá quy trình trong môn công nghệ phần mềm (tóm tắt poster, PNSE 2020). https://www2.informatik.uni-hamburg.de/TGI/events/pnse20/pnse20-preview-add/posterextabs4.pdf
+- *LLM Contribution Summarization in Software Projects.* arXiv:2505.17710. https://arxiv.org/abs/2505.17710
 - Conventional Commits: https://www.conventionalcommits.org
 - GitHub REST API (pulls, reviews, check runs, timeline, conditional requests): https://docs.github.com/en/rest
 - Claude API, structured outputs và SDK Java: https://platform.claude.com/docs
