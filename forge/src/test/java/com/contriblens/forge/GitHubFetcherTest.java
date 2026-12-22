@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GitHubFetcherTest {
 
@@ -91,6 +92,24 @@ class GitHubFetcherTest {
             Snapshot.write(d, snap);
             assertEquals(d, Snapshot.read(snap));
             assertEquals(Snapshot.sha256(d), Snapshot.sha256(Snapshot.read(snap)));
+        }
+    }
+
+    @Test
+    void aTokenWithoutAccessToChecksStillGetsTheRestAndWorksOffline() throws Exception {
+        try (FakeGitHub gh = fixture(new FakeGitHub())) {
+            gh.status("/repos/nhom/do-an/commits/h2/check-runs?per_page=100", 403,
+                    "{\"message\": \"Resource not accessible by personal access token\"}");
+            GitHubClient.Options o = GitHubClient.Options.defaults("t", tmp.resolve("cache")).baseUrl(gh.base());
+            ForgeData d = new GitHubFetcher(new GitHubClient(o), null).fetch(new RepoRef("nhom", "do-an"));
+            assertEquals("none", d.checks().get("h2").state(), "không đọc được thì không kết luận CI xanh hay đỏ");
+            assertTrue(d.notes().get(0).contains("không có quyền đọc kết quả CI"), d.notes().toString());
+
+            int seen = gh.seen.size();
+            ForgeData again = new GitHubFetcher(new GitHubClient(o.offline(true)), null).fetch(new RepoRef("nhom", "do-an"));
+            assertEquals(seen, gh.seen.size());
+            assertEquals(List.of(d.pulls(), d.issues(), d.checks(), d.protection(), d.notes()),
+                    List.of(again.pulls(), again.issues(), again.checks(), again.protection(), again.notes()));
         }
     }
 }

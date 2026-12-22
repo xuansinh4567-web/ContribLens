@@ -34,6 +34,9 @@ public final class GitHubFetcher {
     private final GitHubClient client;
     private final Consumer<String> progress;
 
+    /** Token đọc được repo nhưng không đọc được check run (403). */
+    private boolean checksDenied;
+
     public GitHubFetcher(GitHubClient client, Consumer<String> progress) {
         this.client = client;
         this.progress = progress == null ? s -> { } : progress;
@@ -56,6 +59,10 @@ public final class GitHubFetcher {
             if (p.merged() && p.headSha() != null && !checks.containsKey(p.headSha())) {
                 checks.put(p.headSha(), checks(base, p.headSha()));
             }
+        }
+        if (checksDenied) {
+            notes.add("Token không có quyền đọc kết quả CI (check run) của repo này: chỉ dùng được commit status, và "
+                    + "merge-on-red bỏ qua pull request không có kết quả nào đọc được.");
         }
 
         progress.accept("issue");
@@ -169,7 +176,7 @@ public final class GitHubFetcher {
         boolean pending = false;
         boolean any = false;
         Instant done = null;
-        for (JsonNode r : client.list(base + "/commits/" + sha + "/check-runs")) {
+        for (JsonNode r : checkRuns(base, sha)) {
             any = true;
             if (!"completed".equals(text(r, "status"))) {
                 pending = true;
@@ -191,8 +198,24 @@ public final class GitHubFetcher {
                 done = later(done, time(s, "updated_at"));
             }
         }
-        String state = !any ? "none" : !failing.isEmpty() ? "failure" : pending ? "pending" : "success";
+        // Thiếu quyền đọc check run thì không được kết luận là CI xanh; status đã đỏ thì vẫn chắc chắn là đỏ.
+        String state = !failing.isEmpty() ? "failure" : !any || checksDenied ? "none" : pending ? "pending" : "success";
         return new CheckStatus(sha, state, pending ? null : done, failing);
+    }
+
+    private List<JsonNode> checkRuns(String base, String sha) {
+        if (checksDenied) {
+            return List.of();
+        }
+        try {
+            return client.list(base + "/commits/" + sha + "/check-runs");
+        } catch (ForgeException e) {
+            if (e.status() != 403) {
+                throw e;
+            }
+            checksDenied = true;
+            return List.of();
+        }
     }
 
     private static Instant later(Instant a, Instant b) {

@@ -96,6 +96,17 @@ class GitHubClientTest {
     }
 
     @Test
+    void aRepeatedSecondaryLimitIsNotMistakenForAMissingPermission() throws Exception {
+        try (FakeGitHub gh = new FakeGitHub()) {
+            FakeClock clock = new FakeClock();
+            gh.status("/repos/o/r", 403, "{\"message\":\"You have exceeded a secondary rate limit\"}", "Retry-After", "20");
+            ForgeException e = assertThrows(ForgeException.class, () -> client(gh, false, clock).get("/repos/o/r"));
+            assertEquals(429, e.status());
+            assertEquals(List.of(Duration.ofSeconds(21)), clock.slept);
+        }
+    }
+
+    @Test
     void redirectsAreOnlyFollowedOnTheSameServer() throws Exception {
         try (FakeGitHub gh = new FakeGitHub(); FakeGitHub other = new FakeGitHub()) {
             gh.status("/repos/o/old", 301, "", "Location", "{base}/repositories/1");

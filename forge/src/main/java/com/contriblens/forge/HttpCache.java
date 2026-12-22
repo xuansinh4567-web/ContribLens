@@ -17,8 +17,14 @@ import java.util.Optional;
 /** Cache phản hồi GitHub trên đĩa theo URL, kèm ETag để hỏi lại bằng {@code If-None-Match}. */
 final class HttpCache {
 
-    /** Một phản hồi đã lưu; {@code next} là trang sau (header {@code Link}), {@code null} nếu hết. */
-    record Entry(String url, String etag, String next, String body, Instant fetchedAt) {
+    /**
+     * Một phản hồi đã lưu.
+     *
+     * @param next trang sau (header {@code Link}), {@code null} nếu hết
+     * @param error mã lỗi nếu GitHub trả lời "không có" hoặc "không được phép" (403, 404, 422), 0 nếu thành công. Phải lưu
+     *              để chạy ngoại tuyến cho cùng kết quả; khi có mạng thì luôn hỏi lại.
+     */
+    record Entry(String url, String etag, String next, String body, Instant fetchedAt, int error) {
     }
 
     private static final ObjectMapper MAPPER = Json.MAPPER;

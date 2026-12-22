@@ -143,8 +143,12 @@ public final class GitHubClient {
         Optional<HttpCache.Entry> cached = cache.get(url);
         if (options.offline()) {
             fromCache++;
-            return cached.orElseThrow(() -> new ForgeException(
+            HttpCache.Entry e = cached.orElseThrow(() -> new ForgeException(
                     "Chế độ ngoại tuyến nhưng chưa có trong cache: " + strip(url)));
+            if (e.error() != 0) {
+                throw new ForgeException(message(e.error(), url, e.body()), e.error());
+            }
+            return e;
         }
         for (int attempt = 0; ; attempt++) {
             waitForLimit();
@@ -156,7 +160,9 @@ public final class GitHubClient {
                 throw new ForgeException("Không gọi được GitHub (" + strip(url) + "): " + e.getMessage());
             }
             int status = res.status();
-            boolean limited = (status == 403 || status == 429) && "0".equals(header(res, "x-ratelimit-remaining"));
+            // Hết hạn mức chính (remaining = 0) hoặc hạn mức phụ (có Retry-After). 403 còn lại là thiếu quyền.
+            boolean limited = status == 429 || status == 403 && ("0".equals(header(res, "x-ratelimit-remaining"))
+                    || header(res, "retry-after") != null);
             if (limited && attempt == 0) {
                 resumeAt = reset(res);
                 continue;
@@ -167,14 +173,17 @@ public final class GitHubClient {
                 return cached.get();
             }
             if (status / 100 != 2) {
-                throw new ForgeException(message(status, url, res.body()), status);
+                if (!limited && (status == 403 || status == 404 || status == 422)) {
+                    cache.put(new HttpCache.Entry(url, null, null, res.body(), clock.now(), status));
+                }
+                throw new ForgeException(message(status, url, res.body()), limited ? 429 : status);
             }
             String next = null;
             Matcher m = NEXT.matcher(header(res, "link") == null ? "" : header(res, "link"));
             if (m.find()) {
                 next = m.group(1);
             }
-            HttpCache.Entry e = new HttpCache.Entry(url, header(res, "etag"), next, res.body(), clock.now());
+            HttpCache.Entry e = new HttpCache.Entry(url, header(res, "etag"), next, res.body(), clock.now(), 0);
             cache.put(e);
             throttle(res);
             return e;
@@ -244,6 +253,10 @@ public final class GitHubClient {
     }
 
     private Instant reset(Response res) {
+        String after = header(res, "retry-after");
+        if (after != null && after.matches("\\d{1,9}")) {
+            return clock.now().plusSeconds(Long.parseLong(after));
+        }
         String reset = header(res, "x-ratelimit-reset");
         return reset == null ? clock.now().plusSeconds(60) : Instant.ofEpochSecond(Long.parseLong(reset));
     }
