@@ -1,23 +1,87 @@
 name: CI
 
+# Mỗi job trả lời một câu hỏi, để nhìn tên job đỏ là biết hỏng ở đâu:
+#   Build           code có biên dịch và đóng gói được không
+#   Test (<module>) module nào có test sai
+#   Team process    commit nào phạm quy ước trong .contriblens.yml
+# Job đỏ nào cũng ghi lỗi kèm file và dòng vào phần Annotations và Summary của lần chạy.
+
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash # có pipefail, nên "mvn | tee" vẫn đỏ khi mvn đỏ
+
 jobs:
   build:
-    name: Build and test (JDK 21)
+    name: Build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21', cache: maven }
+      - name: Compile and package every module
+        run: mvn -B package -DskipTests | tee maven.log
+      - name: Packaged jar starts
+        run: java -jar cli/target/contriblens.jar --version
+      - uses: actions/upload-artifact@v7
         with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-      - run: mvn -B verify
+          name: contriblens-jar
+          path: cli/target/contriblens.jar
+          retention-days: 3
+          compression-level: 0
+      - name: Report what failed
+        if: failure()
+        run: node .github/scripts/ci-report.mjs maven maven.log
+
+  test:
+    name: Test (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [core, forge, process, llm, cli, bench]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21', cache: maven }
+      - name: Run ${{ matrix.module }} tests
+        run: >
+          mvn -B test -pl ${{ matrix.module }} -am "-Dtest=com.contriblens.${{ matrix.module }}.**"
+          -Dsurefire.failIfNoSpecifiedTests=false | tee maven.log
+      - name: Report what failed
+        if: failure()
+        run: node .github/scripts/ci-report.mjs maven maven.log ${{ matrix.module }}
+
+  process:
+    name: Team process
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Với pull request, bản lấy về là main sau khi gộp thử, nên main ở đây là "main nếu bấm merge".
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/download-artifact@v8
+        with: { name: contriblens-jar }
+      - name: Check commits against .contriblens.yml
+        run: |
+          git switch -C main
+          java -jar contriblens.jar process . --branch main --fail-on major --no-points --no-cache --out process-report
+      - name: Report what failed
+        if: failure()
+        run: node .github/scripts/ci-report.mjs process process-report/process.json
