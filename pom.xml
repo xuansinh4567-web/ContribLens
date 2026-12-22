@@ -16,6 +16,7 @@
         <module>forge</module>
         <module>core</module>
         <module>process</module>
+        <module>llm</module>
         <module>cli</module>
         <module>bench</module>
         <module>spike</module>
@@ -36,6 +37,7 @@
         <slf4j.version>2.0.18</slf4j.version>
         <!-- tree-sitter qua JNI (tree-sitter-ng): có sẵn thư viện native cho Windows, Linux, macOS; chạy trên Java 21 -->
         <tree-sitter.version>0.26.6</tree-sitter.version>
+        <anthropic.version>3.24.0</anthropic.version>
     </properties>
 
     <dependencyManagement>
@@ -54,6 +56,17 @@
                 <groupId>com.contriblens</groupId>
                 <artifactId>contriblens-forge</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.contriblens</groupId>
+                <artifactId>contriblens-llm</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- SDK chính thức của Claude API, chỉ module llm dùng -->
+            <dependency>
+                <groupId>com.anthropic</groupId>
+                <artifactId>anthropic-java</artifactId>
+                <version>${anthropic.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson</groupId>
