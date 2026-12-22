@@ -4,6 +4,7 @@ import com.contriblens.process.ProcessReport.MemberCompliance;
 import com.contriblens.process.ProcessReport.RuleCompliance;
 import com.contriblens.process.ProcessReport.RuleInfo;
 import com.contriblens.process.ProcessReport.Tally;
+import com.contriblens.process.policy.RuleTypes;
 import com.contriblens.process.policy.Severity;
 
 import java.util.ArrayList;
@@ -23,9 +24,11 @@ public final class Compliance {
         return opportunities <= 0 ? null : Math.round((1 - findings / opportunities) * 10_000) / 10_000.0;
     }
 
+    /** Quy tắc AI đánh giá không có trong bảng: kết quả của chúng chỉ là gợi ý, xem {@link AiReview}. */
     public static List<RuleCompliance> byRule(List<RuleInfo> rules, List<Tally> tallies) {
         Map<String, int[]> sums = new LinkedHashMap<>();
-        rules.forEach(r -> sums.put(r.id(), new int[3]));
+        rules.stream().filter(r -> RuleTypes.find(r.type()).map(t -> !t.ai()).orElse(true))
+                .forEach(r -> sums.put(r.id(), new int[3]));
         for (Tally t : tallies) {
             int[] s = sums.computeIfAbsent(t.ruleId(), k -> new int[3]);
             s[0] += t.opportunities();

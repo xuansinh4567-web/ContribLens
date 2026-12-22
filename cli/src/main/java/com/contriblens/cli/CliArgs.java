@@ -11,12 +11,13 @@ import java.util.List;
 /** Tham số của lệnh {@code analyze}. */
 record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant since, Instant until,
                boolean refactorings, boolean blame, boolean mergeByName, String branch, boolean quiet,
-               boolean cache, boolean withProcess, Path policy, GitHubArgs github) {
+               boolean cache, boolean withProcess, Path policy, GitHubArgs github, LlmArgs llm) {
 
     static final String USAGE = """
             Cách dùng: contriblens analyze <thư mục repo> [tùy chọn]
                        contriblens process <thư mục repo> [tùy chọn]   (xem contriblens process --help)
-                       contriblens policy init | check
+                       contriblens policy init | check | compile | dry-run | approve
+                                                                      (xem contriblens policy --help)
 
             Tùy chọn:
               --branch <nhánh>      nhánh cần phân tích (mặc định: nhánh mặc định của remote,
@@ -36,6 +37,8 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
               --policy <file>       file quy tắc cho --with-process (mặc định: lịch sử .contriblens.yml trong repo)
               --github, --use-gh, --offline, --github-repo, --github-snapshot
                                     dữ liệu GitHub cho --with-process (xem contriblens process --help)
+              --allow-llm, --max-llm-calls
+                                    cho phép AI đánh giá quy tắc llm-judge (xem contriblens process --help)
               --quiet               không in tiến độ
               -h, --help            in hướng dẫn này
               --version             in phiên bản
@@ -57,9 +60,10 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
         boolean withProcess = false;
         Path policy = null;
         GitHubArgs.Builder github = new GitHubArgs.Builder();
+        LlmArgs.Builder llm = new LlmArgs.Builder();
         for (int i = 0; i < args.size(); i++) {
             String a = args.get(i);
-            int used = github.accept(args, i);
+            int used = Math.max(github.accept(args, i), llm.accept(args, i));
             if (used >= 0) {
                 i = used;
                 continue;
@@ -96,7 +100,7 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
             throw new IllegalArgumentException("--since phải trước --until");
         }
         return new CliArgs(repo, out, aliases, List.copyOf(ignore), since, until, refactorings, blame, mergeByName,
-                branch, quiet, cache, withProcess || policy != null || github.build().on(), policy, github.build());
+                branch, quiet, cache, withProcess || policy != null || github.build().on(), policy, github.build(), llm.build());
     }
 
     private static String value(List<String> args, int i, String option) {

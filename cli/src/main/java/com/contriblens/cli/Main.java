@@ -35,7 +35,7 @@ public final class Main {
     /** Chạy lệnh và trả về mã thoát: 0 thành công, 1 lỗi khi phân tích, 2 sai cách dùng. */
     static int run(String[] args, PrintStream out, PrintStream err) {
         List<String> list = Arrays.asList(args);
-        if (list.isEmpty() || (list.contains("-h") || list.contains("--help")) && !list.get(0).equals("process")) {
+        if (list.isEmpty() || (list.contains("-h") || list.contains("--help")) && !List.of("process", "policy").contains(list.get(0))) {
             out.print(CliArgs.USAGE);
             return list.isEmpty() ? 2 : 0;
         }
@@ -43,11 +43,11 @@ public final class Main {
             out.println("contriblens " + VERSION + " (thuật toán " + AnalysisReport.ALGORITHM_VERSION + ")");
             return 0;
         }
+        if (list.contains("-h") || list.contains("--help")) {
+            out.print(ProcessCommand.USAGE);
+            return 0;
+        }
         if (list.get(0).equals("process")) {
-            if (list.contains("-h") || list.contains("--help")) {
-                out.print(ProcessCommand.USAGE);
-                return 0;
-            }
             return ProcessCommand.process(list.subList(1, list.size()), out, err);
         }
         if (list.get(0).equals("policy")) {
@@ -96,7 +96,8 @@ public final class Main {
             if (a.withProcess()) {
                 out.println("Đang kiểm tra quy trình ...");
                 process = ProcessCommand.check(a.repo(), a.branch(), a.policy(), aliases, a.mergeByName(),
-                        () -> ProcessCommand.points(report), forge == null ? null : () -> forge);
+                        () -> ProcessCommand.points(report), forge == null ? null : () -> forge,
+                        a.llm().evaluator(LlmArgs.CLAUDE, err));
             }
 
             Files.createDirectories(a.out());

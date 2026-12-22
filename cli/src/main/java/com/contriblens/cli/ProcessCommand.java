@@ -7,6 +7,7 @@ import com.contriblens.core.analysis.CommitReport;
 import com.contriblens.core.identity.Aliases;
 import com.contriblens.forge.ForgeData;
 import com.contriblens.forge.Snapshot;
+import com.contriblens.process.AiEvaluator;
 import com.contriblens.process.Finding;
 import com.contriblens.process.PolicyHistory;
 import com.contriblens.process.PolicyTimeline;
@@ -41,6 +42,12 @@ final class ProcessCommand {
               contriblens policy init [--preset <tên>] [--out <file>] [--force]
                                                              tạo file .contriblens.yml từ bộ quy tắc mẫu
               contriblens policy check [--policy <file>]    kiểm tra file quy tắc
+              contriblens policy compile <file quy ước> --allow-llm [--out <file>] [--model <tên>]
+                                                             dùng AI dịch quy ước viết bằng lời thành bản nháp
+              contriblens policy dry-run [<thư mục repo>] [--policy <bản nháp>]
+                                                             xem mỗi quy tắc bắt được gì trên lịch sử thật
+              contriblens policy approve --by "<tên>" [--draft <bản nháp>] [--effective-from <ngày>]
+                                                             duyệt bản nháp thành .contriblens.yml phiên bản mới
 
             Tùy chọn của process:
               --policy <file>       dùng file quy tắc này cho toàn bộ lịch sử (mặc định: đọc các phiên bản
@@ -55,12 +62,12 @@ final class ProcessCommand {
                                     (khi đó quy tắc đo bằng số dòng có nghĩa)
               --no-cache            không dùng kết quả phân tích đã lưu
               --quiet               không in tiến độ
-            %s
+            %s%s
             Bộ quy tắc mẫu: %s.
-            """.formatted(GitHubArgs.USAGE, String.join(", ", Presets.NAMES));
+            """.formatted(GitHubArgs.USAGE, LlmArgs.USAGE, String.join(", ", Presets.NAMES));
 
     record Args(Path repo, Path out, Path policy, Path aliases, String branch, boolean mergeByName, Severity failOn,
-                boolean points, boolean cache, boolean quiet, GitHubArgs github) {
+                boolean points, boolean cache, boolean quiet, GitHubArgs github, LlmArgs llm) {
     }
 
     /**
@@ -116,7 +123,7 @@ final class ProcessCommand {
                 }
             };
             Outcome o = check(a.repo(), a.branch(), a.policy(), al, a.mergeByName(), points, !a.github().on() ? null
-                    : () -> a.github().load(a.repo(), err, a.quiet()));
+                    : () -> a.github().load(a.repo(), err, a.quiet()), a.llm().evaluator(LlmArgs.CLAUDE, err));
             Files.createDirectories(a.out());
             Path snapshot = o.writeSnapshot(a.out());
             Path json = a.out().resolve("process.json");
@@ -159,9 +166,11 @@ final class ProcessCommand {
      * @param policyFile file quy tắc dùng cho toàn bộ lịch sử; {@code null} để đọc lịch sử {@code .contriblens.yml}
      * @param points điểm đóng góp theo commit, chỉ được gọi khi policy có quy tắc {@code deadline-cramming}
      * @param github nguồn dữ liệu GitHub, {@code null} khi không dùng; chỉ được gọi sau khi policy đã đọc xong
+     * @param ai phần AI đánh giá, {@code null} khi người chạy không cho phép
      */
     static Outcome check(Path repo, String branch, Path policyFile, Aliases aliases, boolean mergeByName,
-                         Supplier<Map<String, Double>> points, GitHubArgs.Source github) throws IOException {
+                         Supplier<Map<String, Double>> points, GitHubArgs.Source github, AiEvaluator ai)
+            throws IOException {
         PolicyTimeline external = null;
         if (policyFile != null) {
             if (!Files.isRegularFile(policyFile)) {
@@ -192,7 +201,7 @@ final class ProcessCommand {
             if (forge != null) {
                 notes.addAll(GitHubArgs.describe(forge));
             }
-            ProcessReport report = new ProcessChecker().check(facts, timeline, aliases, mergeByName, pts, forge)
+            ProcessReport report = new ProcessChecker(ai).check(facts, timeline, aliases, mergeByName, pts, forge)
                     .withNotes(notes);
             return new Outcome(report, facts.webUrl().orElse(null), forge);
         }
@@ -207,7 +216,7 @@ final class ProcessCommand {
         return out;
     }
 
-    private static Policy load(String text, String where) {
+    static Policy load(String text, String where) {
         PolicyLoader.Result r = PolicyLoader.load(text);
         if (!r.ok()) {
             throw new PolicyException("File quy tắc " + where + " không hợp lệ:\n  " + String.join("\n  ", r.problems()));
@@ -223,6 +232,11 @@ final class ProcessCommand {
         r.notes().forEach(n -> out.println("* " + n));
         Map<String, String> names = new HashMap<>();
         r.members().forEach(m -> names.put(m.id(), m.name()));
+        if (!r.aiReviews().isEmpty()) {
+            long fail = r.aiReviews().stream().filter(x -> "fail".equals(x.verdict())).count();
+            out.println("* AI đánh giá " + r.aiReviews().size() + " mục, cho là chưa đạt " + fail
+                    + ". Đây là gợi ý cần người xác nhận, không tính vào bảng dưới.");
+        }
         List<Finding> critical = r.findings().stream().filter(f -> !f.waived() && f.severity() == Severity.CRITICAL).toList();
         if (!critical.isEmpty()) {
             out.println();
@@ -249,7 +263,7 @@ final class ProcessCommand {
         out.println("(Tỉ lệ tổng của từng người chỉ để tham khảo: xem bảng theo quy tắc và bằng chứng trong process.html.)");
     }
 
-    private static String pct(Double v) {
+    static String pct(Double v) {
         return v == null ? "–" : String.format(Locale.ROOT, "%.0f%%", 100 * v);
     }
 
@@ -258,8 +272,11 @@ final class ProcessCommand {
     }
 
     static int policy(List<String> list, PrintStream out, PrintStream err) {
+        if (!list.isEmpty() && PolicyCommand.NAMES.contains(list.get(0))) {
+            return PolicyCommand.run(list, out, err, LlmArgs.CLAUDE);
+        }
         if (list.isEmpty() || !(list.get(0).equals("init") || list.get(0).equals("check"))) {
-            err.println("Cần lệnh con: policy init hoặc policy check.");
+            err.println("Cần lệnh con: policy init, check, compile, dry-run hoặc approve.");
             err.print(USAGE);
             return 2;
         }
@@ -330,9 +347,10 @@ final class ProcessCommand {
         boolean cache = true;
         boolean quiet = false;
         GitHubArgs.Builder github = new GitHubArgs.Builder();
+        LlmArgs.Builder llm = new LlmArgs.Builder();
         for (int i = 0; i < args.size(); i++) {
             String a = args.get(i);
-            int used = github.accept(args, i);
+            int used = Math.max(github.accept(args, i), llm.accept(args, i));
             if (used >= 0) {
                 i = used;
                 continue;
@@ -365,10 +383,10 @@ final class ProcessCommand {
         if (repo == null) {
             throw new IllegalArgumentException("Thiếu thư mục repo cần kiểm tra");
         }
-        return new Args(repo, out, policy, aliases, branch, mergeByName, failOn, points, cache, quiet, github.build());
+        return new Args(repo, out, policy, aliases, branch, mergeByName, failOn, points, cache, quiet, github.build(), llm.build());
     }
 
-    private static String value(List<String> args, int i, String option) {
+    static String value(List<String> args, int i, String option) {
         if (i >= args.size() || args.get(i).startsWith("--")) {
             throw new IllegalArgumentException("Thiếu giá trị cho " + option);
         }
