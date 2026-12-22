@@ -1,5 +1,6 @@
 package com.contriblens.cli;
 
+import com.contriblens.process.Collaboration;
 import com.contriblens.process.Finding;
 import com.contriblens.process.ProcessReport;
 import com.contriblens.process.Subject;
@@ -74,6 +75,8 @@ final class ProcessHtml {
             h.append(" (").append(r.policies().size()).append(" phiên bản trong lịch sử)");
         }
         h.append(" · SHA-256 <code>").append(esc(r.fingerprint().policySha256().substring(0, 12)))
+                .append(r.fingerprint().forgeSha256() == null ? "" : "</code> · dữ liệu GitHub <code>"
+                        + esc(r.fingerprint().forgeSha256().substring(0, 12)))
                 .append("</code> · bộ kiểm tra ").append(esc(r.fingerprint().engineVersion())).append("</p>\n");
         h.append("<div class=\"note\">Mỗi vi phạm kèm bằng chứng để đối chiếu. <b>Bảng theo quy tắc là kết quả chính</b>; ")
                 .append("tỉ lệ tổng của từng người chỉ để tham khảo (trọng số theo mức: thông tin 0, nhẹ 1, nặng 3, ")
@@ -134,6 +137,7 @@ final class ProcessHtml {
         }
         h.append("</tbody>\n</table></div>\n");
 
+        collaboration(h, r, names);
         weeks(h, r);
         findings(h, r, names, webUrl);
 
@@ -151,6 +155,27 @@ final class ProcessHtml {
             r.notes().forEach(n -> h.append("<li>").append(esc(n)).append("</li>\n"));
             h.append("</ul>\n");
         }
+    }
+
+    private static void collaboration(StringBuilder h, ProcessReport r, Map<String, String> names) {
+        if (r.collaboration().isEmpty()) {
+            return;
+        }
+        h.append("<h3>Phối hợp trên GitHub</h3>\n<p class=\"small\">Số đếm để đọc cùng điểm đóng góp, không quy ra điểm và ")
+                .append("không cộng vào tổng. \"Có nhận xét\" không tính lượt chỉ bấm duyệt hay \"LGTM\".</p>\n")
+                .append("<div class=\"wide\"><table>\n<thead><tr><th>Thành viên</th><th class=\"num\">PR đã mở</th>")
+                .append("<th class=\"num\">PR được merge</th><th class=\"num\">PR đã review</th>")
+                .append("<th class=\"num\">trong đó có nhận xét</th><th class=\"num\">Nhận xét trên code</th>")
+                .append("<th class=\"num\">Issue đóng bằng PR</th></tr></thead>\n<tbody>\n");
+        for (Collaboration c : r.collaboration()) {
+            h.append("<tr><td>").append(esc(names.getOrDefault(c.memberId(), c.memberId()))).append("</td>");
+            for (int n : new int[]{c.pullsOpened(), c.pullsMerged(), c.pullsReviewed(), c.pullsReviewedInDepth(),
+                    c.reviewComments(), c.issuesClosed()}) {
+                h.append("<td class=\"num\">").append(n).append("</td>");
+            }
+            h.append("</tr>\n");
+        }
+        h.append("</tbody>\n</table></div>\n");
     }
 
     private static String cell(Double compliance, String title) {

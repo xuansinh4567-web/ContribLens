@@ -8,6 +8,7 @@ import com.contriblens.forge.ForgeData.PrCommit;
 import com.contriblens.forge.ForgeData.PullRequest;
 import com.contriblens.forge.ForgeData.Review;
 import com.contriblens.forge.ForgeData.ReviewComment;
+import com.contriblens.process.Collaboration;
 import com.contriblens.process.Finding;
 import com.contriblens.process.Harness;
 import com.contriblens.process.ProcessReport;
@@ -135,6 +136,12 @@ class GitHubRulesTest {
         assertEquals(List.of("#5"), Harness.evidence(r, "IA", "issue"));
         assertEquals(List.of("an@x.vn"), members(r, "IA"));
         assertTrue(r.notes().stream().anyMatch(n -> n.contains("teacher")), r.notes().toString());
+
+        assertEquals(List.of(
+                new Collaboration("an@x.vn", 0, 0, 2, 1, 0, 0),
+                new Collaboration("binh@x.vn", 3, 2, 0, 0, 0, 1),
+                new Collaboration("cuong@x.vn", 1, 0, 0, 0, 0, 0)), r.collaboration(),
+                "#2 chỉ bấm duyệt; #5 đóng nhờ #2; #7 không có trong danh sách issue đã đóng");
     }
 
     @Test

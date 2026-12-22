@@ -19,7 +19,7 @@ import java.util.OptionalInt;
 import java.util.regex.Pattern;
 
 /** Phần dùng chung của các quy tắc về pull request. */
-final class Pulls {
+public final class Pulls {
 
     private static final Pattern EMPTY_APPROVAL = Pattern.compile(
             "^(lgtm|ok|okay|oke|approved?|looks good( to me)?|ship it|duyệt|được|ổn)[.!👍 ]*$");
@@ -73,7 +73,7 @@ final class Pulls {
     }
 
     /** Lời review có nội dung: không trống, không chỉ "LGTM", "ok"… */
-    static boolean substantive(String body) {
+    public static boolean substantive(String body) {
         if (body == null) {
             return false;
         }

@@ -5,17 +5,21 @@ import com.contriblens.process.policy.Severity;
 import java.util.List;
 
 /**
- * Kết quả kiểm tra quy trình. Cùng dấu vân tay (HEAD, policy, phiên bản bộ kiểm tra) thì báo cáo giống hệt từng byte.
+ * Kết quả kiểm tra quy trình. Cùng dấu vân tay (HEAD, policy, dữ liệu GitHub, phiên bản bộ kiểm tra) thì báo cáo giống
+ * hệt từng byte.
+ *
+ * @param collaboration phần phối hợp của từng người đếm từ GitHub; rỗng khi không có dữ liệu GitHub
  */
 public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyVersion> policies, List<RuleInfo> rules,
                             List<MemberInfo> members, List<Finding> findings, List<Tally> tallies,
                             List<RuleCompliance> ruleCompliance, List<MemberCompliance> memberCompliance,
-                            List<String> notes) {
+                            List<Collaboration> collaboration, List<String> notes) {
 
     /** Phiên bản bộ kiểm tra quy trình; đổi khi cách phát hiện của quy tắc thay đổi. */
-    public static final String ENGINE_VERSION = "0.4.0";
+    public static final String ENGINE_VERSION = "0.5.0";
 
-    public record Fingerprint(String head, String policySha256, String engineVersion) {
+    /** @param forgeSha256 SHA-256 của dữ liệu GitHub đã dùng, {@code null} nếu không dùng */
+    public record Fingerprint(String head, String policySha256, String forgeSha256, String engineVersion) {
     }
 
     /**
@@ -64,7 +68,7 @@ public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyV
         List<String> all = new java.util.ArrayList<>(extra);
         all.addAll(notes);
         return new ProcessReport(fingerprint, branch, policies, rules, members, findings, tallies, ruleCompliance,
-                memberCompliance, all);
+                memberCompliance, collaboration, all);
     }
 
     public ProcessReport {
@@ -75,6 +79,7 @@ public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyV
         tallies = List.copyOf(tallies);
         ruleCompliance = List.copyOf(ruleCompliance);
         memberCompliance = List.copyOf(memberCompliance);
+        collaboration = List.copyOf(collaboration);
         notes = List.copyOf(notes);
     }
 }

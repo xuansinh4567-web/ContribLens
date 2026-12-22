@@ -98,7 +98,7 @@ class ProcessCommandTest {
         assertEquals("binh@x.vn", json.get("findings").get(0).get("memberId").asText());
         assertEquals(data, com.contriblens.forge.Snapshot.read(report.resolve("forge-snapshot.json.gz")));
         String html = Files.readString(report.resolve("process.html"));
-        assertTrue(html.contains("https://github.com/nhom/do-an/pull/7"));
+        assertTrue(html.contains("https://github.com/nhom/do-an/pull/7") && html.contains("Phối hợp trên GitHub"));
         Path again = tmp.resolve("gh-again");
         assertEquals(0, run("process", dir.toString(), "--policy", policy.toString(), "--github-snapshot",
                 report.resolve("forge-snapshot.json.gz").toString(), "--out", again.toString(), "--quiet"));

@@ -5,6 +5,7 @@ import com.contriblens.core.identity.Aliases;
 import com.contriblens.core.identity.IdentityResolver;
 import com.contriblens.core.identity.Member;
 import com.contriblens.forge.ForgeData;
+import com.contriblens.forge.Snapshot;
 import com.contriblens.process.RepoFacts.Branch;
 import com.contriblens.process.RepoFacts.Commit;
 import com.contriblens.process.policy.Policy;
@@ -149,12 +150,15 @@ public final class ProcessChecker {
             tallies.add(new ProcessReport.Tally(parts[0], parts[1], v[0], v[1], v[2]));
         });
 
+        List<Collaboration> collaboration = forge == null ? List.of() : Collaboration.of(forge, logins);
+
         Map<String, String> names = new TreeMap<>();
         Map<String, Member> byId = new HashMap<>();
         resolver.identities().keySet().forEach(m -> byId.put(m.id(), m));
         logins.values().forEach(m -> byId.putIfAbsent(m.id(), m));
         tallies.forEach(t -> names.put(t.memberId(), byId.containsKey(t.memberId())
                 ? byId.get(t.memberId()).displayName() : t.memberId()));
+        collaboration.forEach(c -> names.put(c.memberId(), byId.get(c.memberId()).displayName()));
         List<ProcessReport.MemberInfo> members = new ArrayList<>();
         names.forEach((id, n) -> members.add(new ProcessReport.MemberInfo(id, n)));
 
@@ -164,10 +168,11 @@ public final class ProcessChecker {
                     e.from() == null ? null : e.from().toString(), e.policy().sha256()));
         }
         return new ProcessReport(
-                new ProcessReport.Fingerprint(facts.head(), timeline.latest().sha256(), ProcessReport.ENGINE_VERSION),
+                new ProcessReport.Fingerprint(facts.head(), timeline.latest().sha256(),
+                        forge == null ? null : Snapshot.sha256(forge), ProcessReport.ENGINE_VERSION),
                 facts.target(), versions, List.copyOf(ruleInfo.values()), members, result, tallies,
                 Compliance.byRule(List.copyOf(ruleInfo.values()), tallies),
-                Compliance.byMember(List.copyOf(ruleInfo.values()), tallies, result), notes);
+                Compliance.byMember(List.copyOf(ruleInfo.values()), tallies, result), collaboration, notes);
     }
 
     private static RuleContext context(RepoFacts facts, Policy p, IdentityResolver resolver,
