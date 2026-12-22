@@ -10,13 +10,18 @@ import com.contriblens.forge.ForgeData.Review;
 import com.contriblens.forge.ForgeData.ReviewComment;
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 
 /** Lấy pull request, review, CI, issue và cấu hình bảo vệ nhánh của một repo. */
@@ -34,7 +39,7 @@ public final class GitHubFetcher {
         this.progress = progress == null ? s -> { } : progress;
     }
 
-    public ForgeData fetch(RepoRef repo, List<String> protectedBranches) {
+    public ForgeData fetch(RepoRef repo) {
         String base = repo.path();
         List<String> notes = new ArrayList<>();
         List<JsonNode> rawPulls = client.list(base + "/pulls?state=all&sort=created&direction=asc");
@@ -73,23 +78,42 @@ public final class GitHubFetcher {
         }
         issues.sort(Comparator.comparingInt(Issue::number));
 
+        TreeSet<String> branches = new TreeSet<>();
+        String main = client.get(base).path("default_branch").asText(null);
+        if (main != null) {
+            branches.add(main);
+        }
+        pulls.stream().filter(PullRequest::merged).map(PullRequest::baseRef).filter(Objects::nonNull).forEach(branches::add);
         List<BranchProtection> protection = new ArrayList<>();
-        for (String b : protectedBranches) {
-            try {
-                JsonNode n = client.get(base + "/branches/" + b + "/protection");
-                JsonNode reviews = n.path("required_pull_request_reviews");
-                protection.add(new BranchProtection(b, "protected", reviews.isMissingNode() ? null
-                        : reviews.path("required_approving_review_count").asInt(0)));
-            } catch (ForgeException e) {
-                if (e.status() == 404) {
-                    protection.add(new BranchProtection(b, "unprotected", null));
-                } else {
-                    protection.add(new BranchProtection(b, "unknown", null));
-                    notes.add("Không đọc được cấu hình bảo vệ nhánh " + b + " (cần quyền admin của repo).");
-                }
-            }
+        for (String b : branches) {
+            protection(base, b).ifPresent(protection::add);
         }
         return new ForgeData(repo.toString(), Instant.now(), pulls, issues, checks, protection, notes);
+    }
+
+    /**
+     * Nhánh có được bảo vệ không thì ai đọc được repo cũng thấy; số lượt duyệt bắt buộc chỉ admin đọc được (người khác
+     * nhận 403 hoặc 404). Rỗng nếu nhánh không còn.
+     */
+    private Optional<BranchProtection> protection(String base, String branch) {
+        String path = base + "/branches/" + URLEncoder.encode(branch, StandardCharsets.UTF_8).replace("+", "%20");
+        JsonNode b = client.find(path).orElse(null);
+        if (b == null) {
+            return Optional.empty();
+        }
+        if (!b.path("protected").asBoolean(false)) {
+            return Optional.of(new BranchProtection(branch, "unprotected", null));
+        }
+        try {
+            JsonNode reviews = client.get(path + "/protection").path("required_pull_request_reviews");
+            return Optional.of(new BranchProtection(branch, "protected",
+                    reviews.isMissingNode() ? 0 : reviews.path("required_approving_review_count").asInt(0)));
+        } catch (ForgeException e) {
+            if (e.status() == 403 || e.status() == 404) {
+                return Optional.of(new BranchProtection(branch, "protected", null));
+            }
+            throw e;
+        }
     }
 
     private PullRequest pull(String base, JsonNode p) {
@@ -130,6 +154,17 @@ public final class GitHubFetcher {
 
     /** Gộp check run (GitHub Actions…) và commit status (dịch vụ CI cũ) của một commit. */
     private CheckStatus checks(String base, String sha) {
+        try {
+            return readChecks(base, sha);
+        } catch (ForgeException e) {
+            if (e.status() == 404 || e.status() == 422) {
+                return new CheckStatus(sha, "none", null, List.of()); // commit không còn trên GitHub
+            }
+            throw e;
+        }
+    }
+
+    private CheckStatus readChecks(String base, String sha) {
         List<String> failing = new ArrayList<>();
         boolean pending = false;
         boolean any = false;

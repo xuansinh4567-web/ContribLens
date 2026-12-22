@@ -5,6 +5,7 @@ import com.contriblens.core.analysis.AnalysisReport;
 import com.contriblens.core.analysis.Analyzer;
 import com.contriblens.core.analysis.MemberSummary;
 import com.contriblens.core.identity.Aliases;
+import com.contriblens.forge.ForgeData;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -87,13 +88,15 @@ public final class Main {
         try {
             long start = System.nanoTime();
             out.println("Đang phân tích " + a.repo().toAbsolutePath().normalize() + " ...");
-            AnalysisReport report = new Analyzer(options).analyze(a.repo());
+            ForgeData forge = a.github().on() ? a.github().load(a.repo(), err, a.quiet()) : null;
+            AnalysisReport report = new Analyzer(forge == null ? options
+                    : options.withSquashMerges(GitHubArgs.squashMerges(forge))).analyze(a.repo());
             List<MemberSummary> summary = MemberSummary.of(report);
             ProcessCommand.Outcome process = null;
             if (a.withProcess()) {
                 out.println("Đang kiểm tra quy trình ...");
                 process = ProcessCommand.check(a.repo(), a.branch(), a.policy(), aliases, a.mergeByName(),
-                        () -> ProcessCommand.points(report), a.github(), a.quiet() ? null : err);
+                        () -> ProcessCommand.points(report), forge == null ? null : () -> forge);
             }
 
             Files.createDirectories(a.out());

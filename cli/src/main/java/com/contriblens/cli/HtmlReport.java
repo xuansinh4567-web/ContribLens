@@ -263,7 +263,11 @@ final class HtmlReport {
                 if (!commit.aiAgents().isEmpty()) {
                     h.append(" <span class=\"warn\">có AI: ").append(esc(String.join(", ", commit.aiAgents()))).append("</span>");
                 }
-                if (!commit.coAuthorIds().isEmpty()) {
+                if (!commit.shares().isEmpty()) {
+                    h.append(" <span class=\"small\">(squash, được ")
+                            .append(Math.round(100 * commit.shares().getOrDefault(s.id(), 0.0)))
+                            .append("% điểm theo số dòng đã viết)</span>");
+                } else if (!commit.coAuthorIds().isEmpty()) {
                     h.append(" <span class=\"small\">(làm cùng ").append(commit.creditedIds().size() - 1)
                             .append(" người, điểm chia đều)</span>");
                 }

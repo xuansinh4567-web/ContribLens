@@ -69,11 +69,14 @@ public final class GitHubClient {
     public record Stats(int requests, int notModified, int fromCache) {
     }
 
+    private static final int PAGE = 100;
+    private static final int MAX_REDIRECTS = 5;
     private static final Pattern NEXT = Pattern.compile("<([^>]+)>;\\s*rel=\"next\"");
 
     private final Options options;
     private final HttpCache cache;
     private final Clock clock;
+    private Instant resumeAt;
     private int requests;
     private int notModified;
     private int fromCache;
@@ -112,18 +115,18 @@ public final class GitHubClient {
     /** Mọi phần tử của một danh sách, đi hết các trang (100 phần tử mỗi trang). */
     public List<JsonNode> list(String path) {
         List<JsonNode> out = new ArrayList<>();
-        String url = options.baseUrl() + path + (path.contains("?") ? "&" : "?") + "per_page=100";
-        while (url != null) {
+        String first = options.baseUrl() + path + (path.contains("?") ? "&" : "?") + "per_page=" + PAGE;
+        String url = first;
+        for (int number = 1; url != null; number++) {
             HttpCache.Entry e = fetch(url);
             JsonNode page = parse(e.body());
-            if (page.isArray()) {
-                page.forEach(out::add);
-            } else if (page.has("check_runs")) {
-                page.get("check_runs").forEach(out::add);
-            } else {
-                out.add(page);
+            JsonNode items = page.has("check_runs") ? page.get("check_runs") : page;
+            if (!items.isArray()) {
+                throw new ForgeException("GitHub không trả về danh sách cho " + strip(url));
             }
-            url = e.next();
+            items.forEach(out::add);
+            // Trang đầy mà không có trang sau: có thể là phản hồi 304 của lúc chưa có trang sau, nên phải hỏi thử.
+            url = e.next() != null ? e.next() : items.size() == PAGE ? first + "&page=" + (number + 1) : null;
         }
         return out;
     }
@@ -144,6 +147,7 @@ public final class GitHubClient {
                     "Chế độ ngoại tuyến nhưng chưa có trong cache: " + strip(url)));
         }
         for (int attempt = 0; ; attempt++) {
+            waitForLimit();
             Response res;
             try {
                 requests++;
@@ -154,7 +158,7 @@ public final class GitHubClient {
             int status = res.status();
             boolean limited = (status == 403 || status == 429) && "0".equals(header(res, "x-ratelimit-remaining"));
             if (limited && attempt == 0) {
-                waitForReset(res);
+                resumeAt = reset(res);
                 continue;
             }
             if (status == 304 && cached.isPresent()) {
@@ -180,11 +184,38 @@ public final class GitHubClient {
     private record Response(int status, String body, HttpURLConnection con) {
     }
 
+    /**
+     * Gửi yêu cầu, tự đi theo chuyển hướng (repo đổi tên) nhưng chỉ trong cùng máy chủ API: {@link HttpURLConnection}
+     * tự chuyển hướng thì mang theo cả header {@code Authorization}, token có thể lọt sang máy chủ khác.
+     */
     private Response send(String url, String etag) throws IOException {
+        String at = url;
+        for (int i = 0; i <= MAX_REDIRECTS; i++) {
+            if (!sameServer(at)) {
+                throw new IOException("GitHub chuyển hướng sang máy chủ khác, không đi theo");
+            }
+            Response r = once(at, etag);
+            String location = header(r, "Location");
+            if (r.status() / 100 != 3 || r.status() == 304 || location == null) {
+                return r;
+            }
+            at = URI.create(at).resolve(location).toString();
+        }
+        throw new IOException("GitHub chuyển hướng quá nhiều lần");
+    }
+
+    private boolean sameServer(String url) {
+        URI a = URI.create(url);
+        URI b = options.baseUrl();
+        return b.getScheme().equalsIgnoreCase(a.getScheme()) && b.getHost().equalsIgnoreCase(a.getHost())
+                && b.getPort() == a.getPort();
+    }
+
+    private Response once(String url, String etag) throws IOException {
         HttpURLConnection con = (HttpURLConnection) URI.create(url).toURL().openConnection();
         con.setConnectTimeout(20_000);
         con.setReadTimeout(60_000);
-        con.setInstanceFollowRedirects(true);
+        con.setInstanceFollowRedirects(false);
         con.setRequestProperty("Accept", "application/vnd.github+json");
         con.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
         con.setRequestProperty("User-Agent", "contriblens");
@@ -204,24 +235,32 @@ public final class GitHubClient {
         return new Response(status, body, con);
     }
 
-    /** Còn ít lượt gọi thì chờ tới lúc hạn mức được làm mới, để lần gọi sau không bị từ chối. */
+    /** Còn ít lượt gọi thì lần gọi mạng sau phải chờ tới lúc hạn mức được làm mới, để không bị từ chối. */
     private void throttle(Response res) {
         String remaining = header(res, "x-ratelimit-remaining");
         if (remaining != null && Integer.parseInt(remaining) <= options.minRemaining()) {
-            waitForReset(res);
+            resumeAt = reset(res);
         }
     }
 
-    private void waitForReset(Response res) {
+    private Instant reset(Response res) {
         String reset = header(res, "x-ratelimit-reset");
-        Instant at = reset == null ? clock.now().plusSeconds(60) : Instant.ofEpochSecond(Long.parseLong(reset));
+        return reset == null ? clock.now().plusSeconds(60) : Instant.ofEpochSecond(Long.parseLong(reset));
+    }
+
+    private void waitForLimit() {
+        if (resumeAt == null) {
+            return;
+        }
+        Instant at = resumeAt;
+        resumeAt = null;
         Duration wait = Duration.between(clock.now(), at).plusSeconds(1);
         if (wait.isNegative()) {
             return;
         }
         if (wait.compareTo(options.maxWait()) > 0) {
             throw new ForgeException("Hết hạn mức gọi GitHub; hạn mức được làm mới lúc " + at
-                    + ". Chạy lại sau, hoặc dùng --offline với dữ liệu đã lưu.", 429);
+                    + ". Phần đã lấy được giữ trong cache: chạy lại sau lúc đó sẽ lấy tiếp.", 429);
         }
         try {
             clock.sleep(wait);

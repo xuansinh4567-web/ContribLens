@@ -89,7 +89,10 @@ public record ForgeData(String repo, Instant fetchedAt, List<PullRequest> pulls,
         }
     }
 
-    /** @param status {@code protected}, {@code unprotected} hoặc {@code unknown} (không có quyền admin để đọc) */
+    /**
+     * @param status {@code protected} hoặc {@code unprotected}
+     * @param requiredApprovals số lượt duyệt bắt buộc, {@code null} khi không có quyền admin để đọc
+     */
     public record BranchProtection(String branch, String status, Integer requiredApprovals) {
     }
 

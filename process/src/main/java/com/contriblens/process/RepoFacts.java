@@ -4,6 +4,7 @@ import com.contriblens.core.git.CommitInfo;
 import com.contriblens.core.git.FileChange;
 import com.contriblens.core.git.GitRepository;
 import com.contriblens.core.git.Person;
+import com.contriblens.forge.RepoRef;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
@@ -391,14 +392,8 @@ public final class RepoFacts implements AutoCloseable {
      * để báo cáo dẫn link tới từng commit; rỗng với remote khác hoặc không có remote.
      */
     public Optional<String> webUrl() {
-        String url = repo.getConfig().getString("remote", "origin", "url");
-        if (url == null) {
-            return Optional.empty();
-        }
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("^(?:https?://(?:[^@/]+@)?|ssh://git@|git@)github\\.com[:/]([^/\\s]+)/([^/\\s]+?)(?:\\.git)?/?$")
-                .matcher(url.strip());
-        return m.matches() ? Optional.of("https://github.com/" + m.group(1) + "/" + m.group(2)) : Optional.empty();
+        return RepoRef.parseRemote(repo.getConfig().getString("remote", "origin", "url"))
+                .map(r -> "https://github.com/" + r);
     }
 
     /** Kích thước nội dung (byte). */

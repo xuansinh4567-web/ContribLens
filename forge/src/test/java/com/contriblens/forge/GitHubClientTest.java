@@ -68,13 +68,44 @@ class GitHubClientTest {
             FakeClock clock = new FakeClock();
             long reset = clock.now.plusSeconds(30).getEpochSecond();
             gh.json("/repos/o/r", "{\"id\":1}", "X-RateLimit-Remaining", "2", "X-RateLimit-Reset", String.valueOf(reset));
-            client(gh, false, clock).get("/repos/o/r");
+            gh.json("/repos/o/next", "{}");
+            GitHubClient c = client(gh, false, clock);
+            c.get("/repos/o/r");
+            assertEquals(List.of(), clock.slept, "đã có dữ liệu thì không chờ vô ích");
+            c.get("/repos/o/next");
             assertEquals(List.of(Duration.ofSeconds(31)), clock.slept);
 
             gh.status("/repos/o/x", 403, "{\"message\":\"API rate limit exceeded\"}", "X-RateLimit-Remaining", "0",
                     "X-RateLimit-Reset", String.valueOf(clock.now.plusSeconds(3600).getEpochSecond()));
             ForgeException e = assertThrows(ForgeException.class, () -> client(gh, false, clock).get("/repos/o/x"));
             assertTrue(e.getMessage().contains("Hết hạn mức"), e.getMessage());
+        }
+    }
+
+    @Test
+    void aFullPageWithoutANextLinkIsFollowedByAProbe() throws Exception {
+        try (FakeGitHub gh = new FakeGitHub()) {
+            String full = "[" + String.join(",", java.util.Collections.nCopies(100, "{}")) + "]";
+            gh.json("/repos/o/r/issues?per_page=100", full, "ETag", "\"a\"");
+            gh.json("/repos/o/r/issues?per_page=100&page=2", "[]");
+            assertEquals(100, client(gh, false, new FakeClock()).list("/repos/o/r/issues").size());
+            // Mục thứ 101 xuất hiện: trang 1 không đổi nên GitHub trả 304, bản trong cache không có link sang trang 2.
+            gh.json("/repos/o/r/issues?per_page=100&page=2", "[{}]");
+            assertEquals(101, client(gh, false, new FakeClock()).list("/repos/o/r/issues").size());
+        }
+    }
+
+    @Test
+    void redirectsAreOnlyFollowedOnTheSameServer() throws Exception {
+        try (FakeGitHub gh = new FakeGitHub(); FakeGitHub other = new FakeGitHub()) {
+            gh.status("/repos/o/old", 301, "", "Location", "{base}/repositories/1");
+            gh.json("/repositories/1", "{\"id\":1}");
+            assertEquals(1, client(gh, false, new FakeClock()).get("/repos/o/old").get("id").asInt());
+
+            other.json("/steal", "{}");
+            gh.status("/repos/o/evil", 302, "", "Location", other.base() + "/steal");
+            assertThrows(ForgeException.class, () -> client(gh, false, new FakeClock()).get("/repos/o/evil"));
+            assertEquals(List.of(), other.seen, "token không được gửi sang máy chủ khác");
         }
     }
 

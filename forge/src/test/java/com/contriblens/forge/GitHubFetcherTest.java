@@ -8,7 +8,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GitHubFetcherTest {
 
@@ -60,7 +59,9 @@ class GitHubFetcherTest {
                  {"number": 2, "title": "Booking", "pull_request": {}, "state": "closed"}]
                 """);
         gh.json(r + "/issues/5", "{\"number\": 5, \"closed_by\": {\"login\": \"binh\"}}");
-        gh.status(r + "/branches/main/protection", 403, "{\"message\": \"Must have admin rights\"}");
+        gh.json(r, "{\"default_branch\": \"develop\"}");
+        gh.json(r + "/branches/main", "{\"name\": \"main\", \"protected\": true}");
+        gh.json(r + "/branches/develop", "{\"name\": \"develop\", \"protected\": false}");
         return gh;
     }
 
@@ -68,7 +69,7 @@ class GitHubFetcherTest {
     void fetchesPullRequestsReviewsChecksAndIssues() throws Exception {
         try (FakeGitHub gh = fixture(new FakeGitHub())) {
             GitHubClient client = new GitHubClient(GitHubClient.Options.defaults(null, tmp.resolve("cache")).baseUrl(gh.base()));
-            ForgeData d = new GitHubFetcher(client, null).fetch(new RepoRef("nhom", "do-an"), List.of("main"));
+            ForgeData d = new GitHubFetcher(client, null).fetch(new RepoRef("nhom", "do-an"));
 
             assertEquals(List.of(1, 2), d.pulls().stream().map(ForgeData.PullRequest::number).toList());
             ForgeData.PullRequest p = d.pullMergedAs("m2").orElseThrow();
@@ -82,12 +83,14 @@ class GitHubFetcherTest {
             assertEquals(List.of("build"), d.checks().get("h2").failing());
             assertEquals(1, d.issues().size(), "pull request không tính là issue");
             assertEquals("binh", d.issues().get(0).closedBy());
-            assertEquals("unknown", d.protection().get(0).status());
-            assertTrue(d.notes().get(0).contains("quyền admin"));
+            assertEquals(List.of(new ForgeData.BranchProtection("develop", "unprotected", null),
+                    new ForgeData.BranchProtection("main", "protected", null)), d.protection(),
+                    "không phải admin thì GitHub trả 404: vẫn là nhánh được bảo vệ, chỉ không biết số lượt duyệt");
 
             Path snap = tmp.resolve(Snapshot.FILE);
             Snapshot.write(d, snap);
             assertEquals(d, Snapshot.read(snap));
+            assertEquals(Snapshot.sha256(d), Snapshot.sha256(Snapshot.read(snap)));
         }
     }
 }
