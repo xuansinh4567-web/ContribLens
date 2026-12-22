@@ -248,7 +248,7 @@ final class ProcessHtml {
         h.append("</tbody>\n</table></div>\n");
     }
 
-    private static String cell(Double compliance, String title) {
+    static String cell(Double compliance, String title) {
         if (compliance == null) {
             return "<td class=\"num c-na\">–</td>";
         }

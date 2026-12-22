@@ -173,49 +173,59 @@ final class ProcessCommand {
     static Outcome check(Path repo, String branch, Path policyFile, Aliases aliases, boolean mergeByName,
                          Supplier<Map<String, Double>> points, GitHubArgs.Source github, AiEvaluator ai)
             throws IOException {
-        PolicyTimeline external = null;
+        Rules external = policyFile == null ? null : rules(null, policyFile);
+        try (RepoFacts facts = RepoFacts.load(repo, branch)) {
+            Rules rules = external != null ? external : rules(facts, null);
+            Map<String, Double> pts = rules.needsPoints() ? points.get() : null;
+            ForgeData forge = github == null ? null : github.load();
+            ProcessReport report = check(facts, rules, new ProcessChecker(ai), aliases, mergeByName, pts, forge);
+            return new Outcome(report, facts.webUrl().orElse(null), forge);
+        }
+    }
+
+    /** Các phiên bản quy tắc sẽ dùng, kèm ghi chú về cách tìm ra chúng. */
+    record Rules(PolicyTimeline timeline, List<String> notes) {
+        boolean needsPoints() {
+            return timeline.entries().stream().flatMap(e -> e.policy().rules().stream()).map(RuleSpec::type)
+                    .anyMatch("deadline-cramming"::equals);
+        }
+    }
+
+    /** Đọc quy tắc từ {@code policyFile}, hoặc từ lịch sử {@code .contriblens.yml} của repo, hoặc bộ mẫu mặc định. */
+    static Rules rules(RepoFacts facts, Path policyFile) throws IOException {
         if (policyFile != null) {
             if (!Files.isRegularFile(policyFile)) {
                 throw new PolicyException("Không thấy file quy tắc " + policyFile);
             }
-            external = PolicyTimeline.single(load(Files.readString(policyFile, StandardCharsets.UTF_8), policyFile.toString()));
+            return new Rules(PolicyTimeline.single(load(Files.readString(policyFile, StandardCharsets.UTF_8), policyFile.toString())),
+                    List.of());
         }
-        try (RepoFacts facts = RepoFacts.load(repo, branch)) {
-            List<String> notes = new ArrayList<>();
-            PolicyTimeline timeline;
-            if (external != null) {
-                timeline = external;
-            } else {
-                PolicyHistory.Result h = PolicyHistory.read(facts, PolicyHistory.FILE);
-                notes.addAll(h.notes());
-                if (h.timeline().isPresent()) {
-                    timeline = h.timeline().get();
-                } else {
-                    timeline = PolicyTimeline.single(load(Presets.text(Presets.DEFAULT).orElseThrow(), Presets.DEFAULT));
-                    notes.add("Repo chưa có " + PolicyHistory.FILE + " hợp lệ: dùng bộ quy tắc mẫu " + Presets.DEFAULT
-                            + " cho toàn bộ lịch sử.");
-                }
-            }
-            boolean needsPoints = timeline.entries().stream().flatMap(e -> e.policy().rules().stream())
-                    .map(RuleSpec::type).anyMatch("deadline-cramming"::equals);
-            Map<String, Double> pts = needsPoints ? points.get() : null;
-            ForgeData forge = github == null ? null : github.load();
-            if (forge != null) {
-                notes.addAll(GitHubArgs.describe(forge));
-            }
-            List<AiDecision> decisions = List.of();
-            String saved = facts.readAt(facts.head(), AiDecision.FILE).orElse(null);
-            if (saved != null) {
-                try {
-                    decisions = AiDecision.parse(saved);
-                } catch (com.fasterxml.jackson.core.JsonProcessingException | java.time.DateTimeException e) {
-                    notes.add(AiDecision.FILE + " không đọc được, bỏ qua các quyết định về kết quả AI: " + e.getMessage());
-                }
-            }
-            ProcessReport report = new ProcessChecker(ai).withDecisions(decisions).check(facts, timeline, aliases, mergeByName, pts, forge)
-                    .withNotes(notes);
-            return new Outcome(report, facts.webUrl().orElse(null), forge);
+        PolicyHistory.Result h = PolicyHistory.read(facts, PolicyHistory.FILE);
+        List<String> notes = new ArrayList<>(h.notes());
+        if (h.timeline().isPresent()) {
+            return new Rules(h.timeline().get(), notes);
         }
+        notes.add("Repo chưa có " + PolicyHistory.FILE + " hợp lệ: dùng bộ quy tắc mẫu " + Presets.DEFAULT
+                + " cho toàn bộ lịch sử.");
+        return new Rules(PolicyTimeline.single(load(Presets.text(Presets.DEFAULT).orElseThrow(), Presets.DEFAULT)), notes);
+    }
+
+    static ProcessReport check(RepoFacts facts, Rules rules, ProcessChecker checker, Aliases aliases, boolean mergeByName,
+                               Map<String, Double> points, ForgeData forge) {
+        List<String> notes = new ArrayList<>(rules.notes());
+        if (forge != null) {
+            notes.addAll(GitHubArgs.describe(forge));
+        }
+        List<AiDecision> decisions = List.of();
+        String saved = facts.readAt(facts.head(), AiDecision.FILE).orElse(null);
+        if (saved != null) {
+            try {
+                decisions = AiDecision.parse(saved);
+            } catch (com.fasterxml.jackson.core.JsonProcessingException | java.time.DateTimeException e) {
+                notes.add(AiDecision.FILE + " không đọc được, bỏ qua các quyết định về kết quả AI: " + e.getMessage());
+            }
+        }
+        return checker.withDecisions(decisions).check(facts, rules.timeline(), aliases, mergeByName, points, forge).withNotes(notes);
     }
 
     /** Điểm đóng góp của từng commit, trước khi chia cho đồng tác giả. */

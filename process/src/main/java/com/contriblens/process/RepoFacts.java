@@ -288,6 +288,27 @@ public final class RepoFacts implements AutoCloseable {
         return bySha.get(head).committedAt();
     }
 
+    /**
+     * Các commit có trên nhánh được xét mà chưa có ở commit {@code previous}. Rỗng ({@link Optional#empty()}) nếu
+     * {@code previous} không còn trên nhánh: lịch sử đã bị viết lại sau lần xem trước.
+     */
+    public Optional<Set<String>> since(String previous) {
+        if (!bySha.containsKey(previous)) {
+            return Optional.empty();
+        }
+        Set<String> old = new HashSet<>();
+        java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>(List.of(previous));
+        while (!queue.isEmpty()) {
+            Commit c = bySha.get(queue.poll());
+            if (c != null && old.add(c.sha())) {
+                queue.addAll(c.parents());
+            }
+        }
+        Set<String> out = new HashSet<>(bySha.keySet());
+        out.removeAll(old);
+        return Optional.of(out);
+    }
+
     /** Mọi commit của nhánh được xét, theo thứ tự topo, cũ trước. */
     public List<Commit> commits() {
         return commits;

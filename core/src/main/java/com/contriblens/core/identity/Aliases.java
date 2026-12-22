@@ -68,6 +68,18 @@ public final class Aliases {
         return Optional.ofNullable(name);
     }
 
+    /** Tên mọi thành viên được khai báo, theo thứ tự trong file. */
+    public java.util.Set<String> names() {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>(byEmail.values());
+        out.addAll(byLogin.values());
+        return out;
+    }
+
+    /** Người này có được khai báo trong file alias không. */
+    public boolean knows(Person p) {
+        return memberFor(p).isPresent();
+    }
+
     public boolean isEmpty() {
         return byEmail.isEmpty() && byLogin.isEmpty();
     }
