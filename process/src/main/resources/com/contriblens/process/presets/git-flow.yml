@@ -81,3 +81,39 @@ rules:
   - id: IDENTITY
     type: identity-hygiene
     severity: minor
+
+  # Các quy tắc dưới đây cần dữ liệu GitHub: chỉ được chấm khi chạy với --github, còn lại tự bỏ qua.
+  - id: PR-APPROVAL
+    type: pr-approval
+    severity: major
+    params:
+      min_approvals: 1
+      branches: [main, develop]
+
+  - id: PR-SIZE
+    type: pr-size
+    severity: minor
+    params:
+      max_meaningful_lines: 1000
+
+  - id: PR-DESCRIPTION
+    type: pr-description
+    severity: minor
+
+  - id: CI-GREEN
+    type: merge-on-red
+    severity: major
+    params:
+      branches: [main, develop]
+
+  - id: REAL-REVIEW
+    type: rubber-stamp-review
+    severity: minor
+
+  - id: REVIEW-LATENCY
+    type: review-latency
+    severity: info
+
+  - id: FORCE-PUSH
+    type: force-push-after-review
+    severity: info

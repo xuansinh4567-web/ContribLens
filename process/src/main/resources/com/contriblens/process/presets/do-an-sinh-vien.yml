@@ -71,6 +71,29 @@ rules:
     type: identity-hygiene
     severity: minor
 
+  # Các quy tắc dưới đây cần dữ liệu GitHub: chỉ được chấm khi chạy với --github, còn lại tự bỏ qua.
+  - id: PR-APPROVAL
+    type: pr-approval
+    severity: minor
+    params:
+      min_approvals: 1
+
+  - id: PR-DESCRIPTION
+    type: pr-description
+    severity: info
+
+  - id: CI-GREEN
+    type: merge-on-red
+    severity: minor
+
+  - id: REAL-REVIEW
+    type: rubber-stamp-review
+    severity: info
+
+  - id: ISSUE-ASSIGNED
+    type: issue-assigned
+    severity: info
+
   # - id: DEADLINE
   #   type: deadline-cramming
   #   severity: minor

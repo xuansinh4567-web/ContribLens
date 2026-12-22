@@ -63,3 +63,14 @@ rules:
   - id: IDENTITY
     type: identity-hygiene
     severity: minor
+
+  # Các quy tắc dưới đây cần dữ liệu GitHub: chỉ được chấm khi chạy với --github, còn lại tự bỏ qua.
+  - id: CI-GREEN
+    type: merge-on-red
+    severity: major
+
+  - id: PR-SIZE
+    type: pr-size
+    severity: minor
+    params:
+      max_meaningful_lines: 400

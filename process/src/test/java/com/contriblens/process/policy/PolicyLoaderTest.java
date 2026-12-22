@@ -133,7 +133,8 @@ class PolicyLoaderTest {
             String text = Presets.text(name).orElseThrow();
             PolicyLoader.Result r = PolicyLoader.load(text);
             assertTrue(r.ok(), name + ": " + r.problems());
-            assertFalse(r.policy().rules().isEmpty());
+            assertTrue(r.policy().rules().stream().anyMatch(s -> RuleTypes.find(s.type()).orElseThrow().github()),
+                    name + ": chạy với --github mà không có quy tắc GitHub nào thì vô ích");
         }
         assertTrue(Presets.text("nope").isEmpty());
         assertTrue(Presets.NAMES.contains(Presets.DEFAULT));
