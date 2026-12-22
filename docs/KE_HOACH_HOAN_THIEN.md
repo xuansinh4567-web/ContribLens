@@ -952,29 +952,29 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] A11 Báo cáo và tài liệu
 
 **Giai đoạn B** (`v0.3-bench`)
-- [ ] Khung benchmark và Mallory
-- [ ] Chiêu 1–12
-- [ ] Chiêu 13–17
-- [ ] Chạy 5 phương pháp, xuất bảng
-- [ ] Phân tích độ nhạy
-- [ ] Viết kết quả
+- [x] Khung benchmark và Mallory
+- [x] Chiêu 1–12
+- [x] Chiêu 13–17
+- [x] Chạy 5 phương pháp, xuất bảng
+- [x] Phân tích độ nhạy
+- [x] Viết kết quả
 
 **Giai đoạn C** (`v0.4-process`)
 - [ ] Tìm thêm công trình liên quan (mục 1.1)
-- [ ] Mô hình policy, schema, preset
-- [ ] Bộ kiểm tra, opportunity, finding, waiver
-- [ ] Các nhóm quy tắc ở mục 5.3
-- [ ] Tỉ lệ tuân thủ
-- [ ] Lịch sử policy, không áp hồi tố
-- [ ] CLI và báo cáo HTML/JSON
+- [x] Mô hình policy, schema, preset
+- [x] Bộ kiểm tra, opportunity, finding, waiver
+- [x] Các nhóm quy tắc ở mục 5.3
+- [x] Tỉ lệ tuân thủ
+- [x] Lịch sử policy, không áp hồi tố
+- [x] CLI và báo cáo HTML/JSON
 - [ ] Repo "mẫu sai" và test tái lập
 
 **Giai đoạn D** (`v0.5-github`)
-- [ ] Client GitHub, cache, ngoại tuyến, bản chụp
-- [ ] Lấy PR, review, check, issue
-- [ ] Quy tắc mục 6.3
-- [ ] Khôi phục PR squash
-- [ ] Chiều Phối hợp
+- [x] Client GitHub, cache, ngoại tuyến, bản chụp
+- [x] Lấy PR, review, check, issue
+- [x] Quy tắc mục 6.3
+- [x] Khôi phục PR squash
+- [x] Chiều Phối hợp
 
 **Giai đoạn E** (`v0.6-ai-rules`)
 - [ ] Module `llm`, cache, ngân sách

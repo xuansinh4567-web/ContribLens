@@ -90,6 +90,7 @@ Chi tiết từng quy tắc, cách tính tỉ lệ tuân thủ và giới hạn:
 
 - [Kế hoạch triển khai](docs/KE_HOACH_TRIEN_KHAI.md): vấn đề, các công trình đã có, cách đo, thí nghiệm, kiến trúc.
 - [Kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md): lộ trình tới v1.0, gồm phần kiểm tra quy trình làm việc của nhóm.
+- [Benchmark chống thổi phồng](docs/benchmark.md): 17 chiêu, 6 cách tính, 2 repo, và những chỗ còn yếu.
 - [Hiệu năng](docs/hieu-nang.md): thời gian chạy đo trên repo thật, trước và sau khi chạy song song và lưu kết quả.
 - [Kết quả thử kỹ thuật tuần 1](docs/spike.md): GumTree và RefactoringMiner trên lịch sử thật, tốc độ, các chiêu thổi phồng.
 
