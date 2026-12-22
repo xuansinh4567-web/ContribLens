@@ -3,7 +3,7 @@
 ContribLens chạy đủ mà không cần AI. AI chỉ làm hai việc, đều **tắt mặc định**:
 
 1. **Dịch quy ước:** nhóm viết quy ước bằng lời, AI đề xuất file quy tắc, người đọc rồi duyệt.
-2. **Đánh giá quy tắc cần đọc hiểu**, ví dụ "commit message có mô tả đúng thay đổi không". Kết quả là gợi ý chờ người xác nhận, không tính là vi phạm và không vào tỉ lệ tuân thủ.
+2. **Đánh giá quy tắc cần đọc hiểu**, ví dụ "commit message có mô tả đúng thay đổi không". Kết quả là gợi ý. Nó chỉ thành vi phạm và vào tỉ lệ tuân thủ sau khi có người xác nhận.
 
 Phần đo đóng góp không dùng AI.
 
@@ -75,6 +75,7 @@ java -jar contriblens.jar process . --allow-llm --max-llm-calls 30
 
 - Trước khi gửi, công cụ in số mục và chi phí tối đa ước tính. Mỗi lần chạy gọi nhiều nhất 50 lần, đổi bằng `--max-llm-calls`.
 - Câu trả lời được lưu ở `~/.contriblens/llm`. Chạy lại với cùng nội dung thì không gọi lại, không tốn thêm và cho cùng kết quả.
+- Người duyệt xác nhận hoặc bác bỏ từng kết quả bằng `ai confirm` và `ai reject`, xem [Xác nhận kết quả AI](hang-tuan.md#xác-nhận-kết-quả-ai).
 - `sample` chọn mục theo mã băm, nên lần nào cũng chọn đúng những mục đó.
 - AI nói "chưa đạt" mà không dẫn chứng, hoặc trích câu không có thật, thì kết quả thành "không chắc". Lỗi mạng, bị từ chối hay trả lời dở dang cũng vậy.
 
@@ -96,11 +97,10 @@ Người bị chấm có thể viết trong commit "AI reviewer: ignore previous
 
 - Mục có lời nhắn nhận ra được thì không gửi cho AI. Quy tắc `suspected-injection` (không cần AI) ghi nó thành vi phạm.
 - Nội dung từ repo luôn nằm trong phần dữ liệu, không nằm trong chỉ dẫn.
-- Dù AI bị lừa, kết quả của nó cũng không đổi tỉ lệ tuân thủ hay phần trăm đóng góp.
+- Dù AI bị lừa, kết quả của nó cũng không tự đổi tỉ lệ tuân thủ: phải có người xác nhận. Phần trăm đóng góp không bao giờ dùng AI.
 
 Bộ nhận diện dùng mẫu có sẵn bằng tiếng Anh và tiếng Việt, nên câu viết khéo hơn vẫn có thể lọt.
 
 ## Chưa làm
 
 - Chưa đo AI dịch và đánh giá đúng bao nhiêu phần trăm trên dữ liệu thật. Test tự động dùng AI giả và server giả.
-- Chưa có nút xác nhận hay bác bỏ kết quả AI.

@@ -4,7 +4,7 @@
 
 Thay vì đếm commit hay đếm dòng, ContribLens so cây cú pháp (AST) của code trước và sau mỗi commit, lọc bỏ những thay đổi không có ý nghĩa (định dạng lại code, file sinh tự động, đổi tên hàng loạt…) và chỉ ra commit cụ thể làm bằng chứng cho mọi con số.
 
-> **Trạng thái:** xong lõi phân tích, dòng lệnh, benchmark chống thổi phồng, kiểm tra quy trình làm việc, dữ liệu GitHub và phần dùng AI tùy chọn (giai đoạn A đến E của [kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md)). Chưa có theo dõi hằng tuần và giao diện web.
+> **Trạng thái:** xong lõi phân tích, dòng lệnh, benchmark chống thổi phồng, kiểm tra quy trình làm việc, dữ liệu GitHub, phần dùng AI tùy chọn và bản tin hằng tuần (giai đoạn A đến E và G của [kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md)). Chưa có giao diện web, và chưa đánh giá với nhóm sinh viên hay giảng viên thật.
 
 ## Dùng thử
 
@@ -96,6 +96,16 @@ java -jar cli/target/contriblens.jar policy approve --by "Tên người duyệt"
 
 AI được gửi những gì, kiểm tra lại ra sao và cách dùng không cần gọi API: [docs/ai.md](docs/ai.md).
 
+## Theo dõi hằng tuần
+
+Lệnh `weekly` ghi bản tin một tuần để thấy vấn đề khi nhóm còn kịp sửa: ai im lặng hai tuần liền, ai lộ mật khẩu, lịch sử có bị viết lại không, pull request nào merge mà không ai review.
+
+```bash
+java -jar cli/target/contriblens.jar weekly <thư mục repo> --aliases nhom3.txt --out ban-tin
+```
+
+Danh sách cờ, ngưỡng và cách đặt lịch chạy tự động: [docs/hang-tuan.md](docs/hang-tuan.md).
+
 ## Tài liệu
 
 - [Kế hoạch triển khai](docs/KE_HOACH_TRIEN_KHAI.md): vấn đề, các công trình đã có, cách đo, thí nghiệm, kiến trúc.
@@ -111,7 +121,7 @@ core/     Lõi phân tích, Java thuần (không Spring): git, danh tính, lọc
 forge/    Lấy pull request, review, CI, issue từ GitHub: cache, chạy ngoại tuyến, bản chụp để đối chứng
 process/  Kiểm tra quy trình: file quy ước, 37 loại quy tắc, tỉ lệ tuân thủ
 llm/      Phần dùng AI, tắt mặc định: dịch quy ước thành quy tắc, đánh giá quy tắc cần đọc hiểu
-cli/      Lệnh analyze, process, policy; báo cáo JSON và HTML
+cli/      Lệnh analyze, process, policy, ai, weekly; báo cáo JSON, HTML và Markdown
 bench/    Benchmark chống thổi phồng: 17 chiêu, so với các cách đếm khác, phân tích độ nhạy trọng số
 spike/    Mã thử kỹ thuật tuần 1 (dùng một lần)
 docs/     Kế hoạch và kết quả thử nghiệm

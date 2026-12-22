@@ -967,7 +967,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] Tỉ lệ tuân thủ
 - [x] Lịch sử policy, không áp hồi tố
 - [x] CLI và báo cáo HTML/JSON
-- [ ] Repo "mẫu sai" và test tái lập
+- [x] Repo "mẫu sai" và test tái lập
 
 **Giai đoạn D** (`v0.5-github`)
 - [x] Client GitHub, cache, ngoại tuyến, bản chụp
@@ -989,10 +989,10 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [ ] Màn hình quy ước, tuân thủ, finding
 
 **Giai đoạn G** (`v0.8-signals`)
-- [ ] Bản chụp tuần (đóng góp + quy trình)
-- [ ] Cờ cảnh báo
-- [ ] Bản tin
-- [ ] Miễn trừ và xác nhận kết quả AI
+- [x] Bản chụp tuần (đóng góp + quy trình)
+- [x] Cờ cảnh báo
+- [x] Bản tin
+- [x] Miễn trừ và xác nhận kết quả AI
 
 **Giai đoạn H** (`v0.9-eval`)
 - [ ] E1 (benchmark), E4 (hiệu năng), độ nhạy

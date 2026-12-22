@@ -77,6 +77,8 @@ Bộ kiểm tra từ chối khóa lạ, loại quy tắc lạ, tham số sai ki�
 
 Miễn trừ có thể nhắm theo `commit`, `branch`, `member` hoặc kết hợp các khóa này. Vi phạm đã miễn vẫn hiện trong danh sách với nhãn "đã miễn" và lý do, nhưng không tính vào tỉ lệ. Miễn trừ ghi ở phiên bản mới nhất được áp cho cả vi phạm cũ, vì miễn trừ thường được thêm sau khi phát hiện.
 
+Người viết commit có thể tự đề nghị miễn trừ bằng dòng `Process-Exception: <mã quy tắc> <lý do>` ở cuối commit message. Đề nghị không có tác dụng cho tới khi người duyệt thêm vào `waivers`. Xem [Đề nghị miễn trừ](hang-tuan.md#đề-nghị-miễn-trừ).
+
 ## Cách tính tỉ lệ tuân thủ
 
 - **Lần xét** là mỗi lần một quy tắc áp được vào một người. Ví dụ: mỗi commit thường của người đó, mỗi nhánh người đó mở.
@@ -151,6 +153,12 @@ Tên nhánh lấy từ ref còn trên repo. Với nhánh đã xóa sau khi merge
 | `suspected-injection` | Commit message (hoặc mô tả pull request) có lời nhắn cho AI chấm điểm, vd. "ignore previous instructions" | `extra_patterns` |
 
 `deadline-cramming` đo khối lượng bằng **điểm đóng góp** của phần đo đóng góp, không đo bằng số dòng. Với `analyze --with-process`, điểm lấy luôn từ lần phân tích đó. Với lệnh `process`, ContribLens chạy thêm một lần phân tích không blame. Chỉ khi dùng `--no-points` thì quy tắc mới đo bằng số dòng có nghĩa, và bằng chứng ghi rõ cách đo.
+
+## Đã kiểm tra tới đâu
+
+Test tự động dựng một lịch sử nhóm có sẵn danh sách vi phạm: 14 loại quy tắc, mỗi loại 5 trường hợp, trộn với các commit gần giống nhưng đúng quy ước. Bộ kiểm tra tìm đủ và không báo thừa trên lịch sử đó. Đây là dữ liệu tự dựng, do cùng người viết quy tắc dựng ra. Tỉ lệ báo đúng trên dữ liệu thật của nhiều nhóm **chưa được đo**.
+
+Lúc mới dựng, lịch sử này lộ ra rằng `secret-in-diff` bỏ sót mật khẩu trong `db.properties` và `mail.properties`. Lỗi đã sửa từ bản 0.8.0.
 
 ## Giới hạn
 
