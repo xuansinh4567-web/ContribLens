@@ -187,8 +187,7 @@ public final class FrontendTactics {
         boolean changed = false;
         for (String p : w.sources(SCRIPTS)) {
             String src = w.read(p);
-            String out = SINGLE_QUOTED.matcher(doubleIndent(src)).replaceAll(r -> Matcher.quoteReplacement("\"" + r.group(1) + "\""));
-            changed |= update(w, p, src, out);
+            changed |= update(w, p, src, ScriptStyle.prettier(src));
         }
         for (String p : w.sources(STYLES)) {
             String src = w.read(p);
@@ -200,8 +199,6 @@ public final class FrontendTactics {
         w.commit("style: run prettier");
         return true;
     }
-
-    private static final Pattern SINGLE_QUOTED = Pattern.compile("'([^'\"\\\\\\n`]*)'");
 
     private static String doubleIndent(String src) {
         return mapLines(src, line -> {
