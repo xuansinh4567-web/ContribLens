@@ -79,6 +79,10 @@ Miễn trừ có thể nhắm theo `commit`, `branch`, `member` hoặc kết h�
 
 Người viết commit có thể tự đề nghị miễn trừ bằng dòng `Process-Exception: <mã quy tắc> <lý do>` ở cuối commit message. Đề nghị không có tác dụng cho tới khi người duyệt thêm vào `waivers`. Xem [Đề nghị miễn trừ](hang-tuan.md#đề-nghị-miễn-trừ).
 
+## In hoặc xuất PDF
+
+Mở `report.html` bằng trình duyệt, bấm Ctrl+P và chọn "Lưu dưới dạng PDF". Bản in luôn dùng nền sáng, chỉ có 50 vi phạm nặng nhất theo bộ lọc đang chọn, và chỉ in bằng chứng của những thành viên bạn đang mở. Muốn in riêng một người thì lọc theo người đó và mở mục của họ trước khi in.
+
 ## Cách tính tỉ lệ tuân thủ
 
 - **Lần xét** là mỗi lần một quy tắc áp được vào một người. Ví dụ: mỗi commit thường của người đó, mỗi nhánh người đó mở.

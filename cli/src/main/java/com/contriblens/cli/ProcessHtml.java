@@ -41,7 +41,12 @@ final class ProcessHtml {
             svg.weeks .bar { fill:var(--accent); }
             svg.weeks .bar:hover { opacity:.75; }
             svg.weeks line { stroke:var(--line); }
+            .print-only { display:none; }
+            @media print { .filters, tr.more { display:none; } .print-only { display:block; } }
             """;
+
+    /** Số vi phạm có trong bản in; đủ danh sách thì in ra hàng trăm trang. */
+    static final int PRINTED = 50;
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZONE);
@@ -330,7 +335,12 @@ final class ProcessHtml {
         for (Severity s : Severity.values()) {
             h.append("<option value=\"").append(s.id()).append("\">").append(esc(s.label)).append("</option>");
         }
-        h.append("</select></div>\n<div class=\"wide\"><table id=\"process-findings\">\n<thead><tr><th>Thời điểm</th><th>Mức</th>")
+        h.append("</select></div>\n");
+        if (r.findings().size() > PRINTED) {
+            h.append("<p class=\"small print-only\">Bản in chỉ có ").append(PRINTED)
+                    .append(" vi phạm nặng nhất theo bộ lọc đang chọn. Xem đủ trong file HTML.</p>\n");
+        }
+        h.append("<div class=\"wide\"><table id=\"process-findings\">\n<thead><tr><th>Thời điểm</th><th>Mức</th>")
                 .append("<th>Quy tắc</th><th>Người</th><th>Đối tượng</th><th>Vi phạm và bằng chứng</th></tr></thead>\n<tbody>\n");
         for (Finding f : r.findings()) {
             h.append("<tr data-member=\"").append(esc(f.memberId())).append("\" data-rule=\"").append(esc(f.ruleId()))
@@ -357,9 +367,11 @@ final class ProcessHtml {
         h.append("</tbody>\n</table></div>\n<script>\n(() => {\n")
                 .append("  const sel = [...document.querySelectorAll('#process-filters select')];\n")
                 .append("  const keys = ['member', 'rule', 'severity'];\n")
-                .append("  const apply = () => document.querySelectorAll('#process-findings tbody tr').forEach(tr => {\n")
-                .append("    tr.hidden = !sel.every((s, i) => !s.value || tr.dataset[keys[i]] === s.value);\n  });\n")
-                .append("  sel.forEach(s => s.addEventListener('change', apply));\n})();\n</script>\n");
+                .append("  const apply = () => {\n    let shown = 0;\n")
+                .append("    document.querySelectorAll('#process-findings tbody tr').forEach(tr => {\n")
+                .append("      tr.hidden = !sel.every((s, i) => !s.value || tr.dataset[keys[i]] === s.value);\n")
+                .append("      tr.classList.toggle('more', !tr.hidden && ++shown > ").append(PRINTED).append(");\n    });\n  };\n")
+                .append("  sel.forEach(s => s.addEventListener('change', apply));\n  apply();\n})();\n</script>\n");
     }
 
     static String subject(Subject s, String webUrl) {

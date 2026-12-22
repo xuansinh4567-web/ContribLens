@@ -17,6 +17,8 @@ java -jar cli/target/contriblens.jar analyze <thư mục repo> --out report
 
 Kết quả: `report/report.html` để đọc và `report/report.json` cho công cụ khác. Trên laptop 12 luồng, spring-petclinic (1.056 commit) mất khoảng 30 giây, repo đồ án React + Spring 463 commit mất 1,5 đến 2,5 phút tùy lúc máy hạ xung. Kết quả diff, RefactoringMiner và git blame được lưu ở `~/.contriblens/cache`: chạy lại khi không có commit mới chỉ mất vài giây, có commit mới thì chỉ phần mới được tính (riêng git blame chạy lại cả). Số đo chi tiết ở [docs/hieu-nang.md](docs/hieu-nang.md).
 
+Cần bản PDF thì mở `report.html` bằng trình duyệt rồi in ra PDF (Ctrl+P): trang có sẵn kiểu dáng cho bản in.
+
 Các tùy chọn hay dùng:
 
 | Tùy chọn | Ý nghĩa |

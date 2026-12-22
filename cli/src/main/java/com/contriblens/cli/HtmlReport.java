@@ -59,6 +59,18 @@ final class HtmlReport {
             dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0; }
             dt { font-weight:600; }
             dd { margin:0; color:var(--muted); }
+            @page { margin:14mm 12mm; }
+            @media print {
+              body { font-size:11px; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+              main { max-width:none; padding:0; }
+              h2 { break-after:avoid; margin-top:24px; }
+              th, td { padding:4px 6px; }
+              tr, .note, .flag, svg { break-inside:avoid; }
+              .wide { overflow:visible; }
+              td code { overflow-wrap:anywhere; }
+              td .warn { min-width:40mm; }
+              td.num, th { font-size:10px; }
+            }
             """;
 
     private HtmlReport() {
