@@ -129,7 +129,7 @@ Tên nhánh lấy từ ref còn trên repo. Với nhánh đã xóa sau khi merge
 | `commit-mixed-concerns` | Commit chạm từ `max_areas` vùng trở lên | `areas` (tên vùng → danh sách glob) bắt buộc, `max_areas` (3) |
 | `forbidden-path` | Commit thêm file khớp mẫu cấm | `patterns` bắt buộc, vd. `**/.env`, `**/node_modules/**` |
 | `large-binary` | File nhị phân lớn hơn ngưỡng; ảnh, font trong thư mục tài nguyên có ngưỡng riêng | `max_mb` (5), `asset_globs` (`**/public/**`, `**/assets/**`, `**/static/**`), `asset_max_mb` (10) |
-| `secret-in-diff` | Dòng được thêm có khóa riêng PEM, token GitHub, khóa AWS, Google, Slack, Stripe, khóa dạng `sk-`; hoặc gán mật khẩu, secret, token trong file cấu hình (`application*.properties/yml`, `.env`, `appsettings*.json`…) | `extra_patterns`, `allow_values` (changeme, password, 123456…) |
+| `secret-in-diff` | Dòng được thêm có khóa riêng PEM, token GitHub, khóa AWS, Google, Slack, Stripe, khóa dạng `sk-`; hoặc gán mật khẩu, secret, token trong file cấu hình (`*.properties` trừ file dịch, `application*.yml`, `.env`, `docker-compose*.yml`, `appsettings*.json`…) | `extra_patterns`, `allow_values` (changeme, password, 123456…) |
 
 `secret-in-diff` chỉ xét dòng được thêm. Nó bỏ qua tham chiếu biến môi trường (`${DB_PASSWORD}`), giá trị mẫu hiển nhiên, và thuộc tính mô tả token như `jwt.expiration`. Bằng chứng chỉ giữ file, số dòng, loại khóa và **4 ký tự đầu** của giá trị. Báo cáo không bao giờ in nguyên văn.
 

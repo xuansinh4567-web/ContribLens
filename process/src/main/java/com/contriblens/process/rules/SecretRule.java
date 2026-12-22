@@ -39,12 +39,17 @@ public final class SecretRule implements Rule {
 
     /** File cấu hình nơi mật khẩu hay bị ghi thẳng. */
     static final Pattern CONFIG_FILE = Pattern.compile(
-            "(?i)(^|.*/)(application[^/]*\\.(properties|ya?ml)|\\.env(\\.[^/]*)?|[^/]*\\.env|appsettings[^/]*\\.json|config[^/]*\\.(json|ya?ml|properties))$");
+            "(?i)(^|.*/)(application[^/]*\\.(properties|ya?ml)|\\.env(\\.[^/]*)?|[^/]*\\.env|appsettings[^/]*\\.json|config[^/]*\\.(json|ya?ml)"
+                    + "|(docker-)?compose[^/]*\\.ya?ml|[^/]*\\.properties)$");
 
-    /** {@code password=...}, {@code jwt.secret: ...}, {@code API_KEY="..."}. */
+    /** File dịch cũng có đuôi {@code .properties} và có dòng như {@code login.password=Mật khẩu}. */
+    static final Pattern MESSAGE_BUNDLE = Pattern.compile(
+            "(?i)(^|.*/)((i18n|locales?|lang|languages?)/.*|[^/]*(messages?|labels?|i18n)[^/]*\\.properties|[^/]*_[a-z]{2}(_[a-z]{2})?\\.properties)$");
+
+    /** {@code password=...}, {@code jwt.secret: ...}, {@code API_KEY="..."}, {@code "password": "..."}; không khớp bên trong {@code ${DB_PASSWORD:-x}}. */
     static final Pattern ASSIGNMENT = Pattern.compile(
-            "(?i)(?<k>[\\w.\\-]*(?:password|passwd|pwd|secret|api[_.\\-]?key|access[_.\\-]?key|token|private[_.\\-]?key)[\\w.\\-]*)"
-                    + "\\s*[:=]\\s*[\"']?(?<v>[^\\s\"'#,;]+)");
+            "(?i)(?<![\\w.\\-]|\\$\\{)(?<k>[\\w.\\-]*(?:password|passwd|pwd|secret|api[_.\\-]?key|access[_.\\-]?key|token|private[_.\\-]?key)[\\w.\\-]*)"
+                    + "[\"']?\\s*[:=]\\s*[\"']?(?<v>[^\\s\"'#,;]+)");
 
     /** Khóa mô tả thuộc tính của token chứ không phải giá trị bí mật, vd. {@code jwt.expiration}, {@code csrf.token.header}. */
     static final Pattern METADATA_KEY = Pattern.compile(
@@ -75,7 +80,7 @@ public final class SecretRule implements Rule {
                 if (f.binary() || f.newBlob() == null || ctx.facts().size(f.newBlob()) > 1_000_000) {
                     continue;
                 }
-                boolean config = CONFIG_FILE.matcher(f.newPath()).matches();
+                boolean config = isConfig(f.newPath());
                 for (RepoFacts.Line line : ctx.facts().addedLines(f)) {
                     for (String[] hit : scan(line.text(), config, kinds, allowed)) {
                         types.add(hit[0]);
@@ -91,6 +96,10 @@ public final class SecretRule implements Rule {
                         + hits.size() + " dòng", evidence);
             }
         }
+    }
+
+    static boolean isConfig(String path) {
+        return CONFIG_FILE.matcher(path).matches() && !MESSAGE_BUNDLE.matcher(path).matches();
     }
 
     /** Các bí mật trên một dòng: cặp loại và giá trị đã che. */
@@ -120,7 +129,7 @@ public final class SecretRule implements Rule {
         for (Kind k : TOKENS) {
             out = replace(k.pattern().matcher(out), v -> true, out);
         }
-        return CONFIG_FILE.matcher(path).matches() ? replace(ASSIGNMENT.matcher(out), v -> !placeholder(v, Set.of()), out) : out;
+        return isConfig(path) ? replace(ASSIGNMENT.matcher(out), v -> !placeholder(v, Set.of()), out) : out;
     }
 
     private static String replace(Matcher m, java.util.function.Predicate<String> secret, String line) {

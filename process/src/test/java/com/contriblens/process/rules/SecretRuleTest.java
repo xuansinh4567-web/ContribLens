@@ -54,6 +54,30 @@ class SecretRuleTest {
     }
 
     @Test
+    void knowsConfigFilesFromTranslations() {
+        for (String p : List.of("src/main/resources/application-dev.yml", "db.properties", "src/conf/mail.properties", ".env.local",
+                "docker-compose.yml", "deploy/compose.prod.yaml", "config/config.json")) {
+            assertTrue(SecretRule.isConfig(p), p);
+        }
+        for (String p : List.of("src/main/resources/messages.properties", "messages_vi.properties", "ValidationMessages.properties",
+                "i18n/login.properties", "text_en_US.properties", "src/Login.java", "docs/composer.md")) {
+            assertFalse(SecretRule.isConfig(p), p);
+        }
+    }
+
+    @Test
+    void readsJsonAndYamlButNotVariableReferences() {
+        for (String line : List.of("  \"Password\": \"Mk@Rieng2026\",", "MYSQL_ROOT_PASSWORD: Mk@Rieng2026", "db.password = Mk@Rieng2026",
+                "{\"apiKey\":\"Mk@Rieng2026\"}")) {
+            assertEquals("Mk@R…", SecretRule.scan(line, true, SecretRule.TOKENS, java.util.Set.of()).get(0)[1], line);
+            assertFalse(SecretRule.redact("config.json", line).contains("Rieng"), line);
+        }
+        for (String line : List.of("DB_PASS_X: ${DB_PASSWORD:-root}", "password: ${DB_PASSWORD}", "\"password\": \"\"", "url: ${API_KEY:abc}")) {
+            assertEquals(0, SecretRule.scan(line, true, SecretRule.TOKENS, java.util.Set.of()).size(), line);
+        }
+    }
+
+    @Test
     void masksShortValues() {
         assertEquals("abcd…", SecretRule.mask("abcdefgh"));
         assertEquals("a…", SecretRule.mask("abc"));
