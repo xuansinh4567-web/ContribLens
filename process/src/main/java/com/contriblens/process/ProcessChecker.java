@@ -30,20 +30,41 @@ public final class ProcessChecker {
 
     private final Map<String, Rule> rules;
     private final AiEvaluator ai;
+    private final List<AiDecision> decisions;
+    private final java.util.function.Predicate<Instant> range;
 
     public ProcessChecker() {
         this(Rules.all());
     }
 
     ProcessChecker(Map<String, Rule> rules) {
+        this(rules, null, List.of(), null);
+    }
+
+    private ProcessChecker(Map<String, Rule> rules, AiEvaluator ai, List<AiDecision> decisions,
+                           java.util.function.Predicate<Instant> range) {
         this.rules = Map.copyOf(rules);
-        this.ai = null;
+        this.ai = ai;
+        this.decisions = List.copyOf(decisions);
+        this.range = range;
     }
 
     /** @param ai phần AI đánh giá cho quy tắc {@code llm-judge}; {@code null} thì các quy tắc đó bị bỏ qua kèm ghi chú */
     public ProcessChecker(AiEvaluator ai) {
-        this.rules = Rules.all();
-        this.ai = ai;
+        this(Rules.all(), ai, List.of(), null);
+    }
+
+    /** Tính cả các kết quả AI đã có người xác nhận hoặc bác bỏ, kể cả khi lần chạy này không gọi AI. */
+    public ProcessChecker withDecisions(List<AiDecision> decisions) {
+        return new ProcessChecker(rules, ai, decisions, range);
+    }
+
+    /**
+     * Chỉ xét những gì xảy ra trong một khoảng thời gian, vd. một tuần. Quy tắc xét cả quá trình của một người (như dồn việc
+     * sát hạn) và quy tắc AI không có nghĩa trong một khoảng ngắn nên bị bỏ qua.
+     */
+    public ProcessChecker within(java.util.function.Predicate<Instant> range) {
+        return new ProcessChecker(rules, ai, decisions, range);
     }
 
     private record Key(String ruleId, String memberId, Subject subject) {
@@ -101,7 +122,12 @@ public final class ProcessChecker {
                     needGitHub.add(spec.id());
                     continue;
                 }
+                boolean member = type.subject() == RuleType.Subject.MEMBER;
+                if (range != null && (member || type.ai())) {
+                    continue;
+                }
                 if (type.ai()) {
+                    decide(spec, p, facts, forge, last, opportunities, findings);
                     if (ai == null || !p.llm().enabled()) {
                         needAi.add(spec.id());
                     } else {
@@ -114,11 +140,10 @@ public final class ProcessChecker {
                     unsupported.add(spec.id() + " (" + spec.type() + ")");
                     continue;
                 }
-                boolean member = type.subject() == RuleType.Subject.MEMBER;
                 if (member && !last) {
                     continue;
                 }
-                RuleContext ctx = context(facts, p, resolver, t -> member || timeline.covers(index, t), points, forge,
+                RuleContext ctx = context(facts, p, resolver, t -> (member || timeline.covers(index, t)) && (range == null || range.test(t)), points, forge,
                         logins);
                 rule.check(ctx, spec, new Rule.Sink() {
                     @Override
@@ -152,6 +177,8 @@ public final class ProcessChecker {
             notes.add("Chưa hỗ trợ, bỏ qua: " + String.join(", ", unsupported) + ".");
         }
 
+        aiReviews.replaceAll(a -> decisions.stream().filter(d -> d.covers(a)).findFirst().map(a::withDecision).orElse(a));
+
         List<Finding> result = new ArrayList<>();
         for (Finding f : findings) {
             result.add(waiver(f, timeline, facts).map(f::withWaiver).orElse(f));
@@ -173,6 +200,7 @@ public final class ProcessChecker {
             tallies.add(new ProcessReport.Tally(parts[0], parts[1], v[0], v[1], v[2]));
         });
 
+        List<ExceptionRequest> exceptions = ExceptionRequest.of(facts.commits(), c -> resolver.resolve(c.author()).id(), result);
         List<Collaboration> collaboration = forge == null ? List.of() : Collaboration.of(forge, logins);
 
         Map<String, String> names = new TreeMap<>();
@@ -181,6 +209,7 @@ public final class ProcessChecker {
         logins.values().forEach(m -> byId.putIfAbsent(m.id(), m));
         tallies.forEach(t -> names.put(t.memberId(), byId.containsKey(t.memberId())
                 ? byId.get(t.memberId()).displayName() : t.memberId()));
+        exceptions.forEach(x -> names.put(x.memberId(), byId.get(x.memberId()).displayName()));
         aiReviews.forEach(a -> names.put(a.memberId(), byId.containsKey(a.memberId())
                 ? byId.get(a.memberId()).displayName() : a.memberId()));
         collaboration.forEach(c -> names.put(c.memberId(), byId.get(c.memberId()).displayName()));
@@ -197,8 +226,31 @@ public final class ProcessChecker {
                         forge == null ? null : Snapshot.sha256(forge), ProcessReport.ENGINE_VERSION),
                 facts.target(), versions, List.copyOf(ruleInfo.values()), members, result, tallies,
                 Compliance.byRule(List.copyOf(ruleInfo.values()), tallies),
-                Compliance.byMember(List.copyOf(ruleInfo.values()), tallies, result), collaboration, aiReviews,
+                Compliance.byMember(List.copyOf(ruleInfo.values()), tallies, result), collaboration, aiReviews, exceptions,
                 timeline.latest().manualChecks(), notes);
+    }
+
+    /** Kết quả AI đã có người quyết định được tính như một lần xét bình thường. */
+    private void decide(RuleSpec spec, Policy p, RepoFacts facts, ForgeData forge, boolean last, Set<Key> opportunities,
+                        List<Finding> findings) {
+        if (!last) {
+            return; // quyết định nêu mã quy tắc, không nêu phiên bản: chỉ tính một lần, theo phiên bản mới nhất
+        }
+        for (AiDecision d : decisions) {
+            boolean exists = d.subject().kind() == Subject.Kind.COMMIT ? facts.commit(d.subject().id()).isPresent()
+                    : forge == null || forge.pulls().stream().anyMatch(x -> String.valueOf(x.number()).equals(d.subject().id()));
+            if (!d.ruleId().equals(spec.id()) || !exists) {
+                continue;
+            }
+            opportunities.add(new Key(spec.id(), d.memberId(), d.subject()));
+            if (d.violation()) {
+                Map<String, String> e = new TreeMap<>(Map.of("decidedBy", d.by(), "aiVerdict", d.verdict()));
+                String why = d.note() != null && !d.note().isBlank() ? d.note() : d.reason();
+                findings.add(new Finding(spec.id(), spec.type(), p.version(), spec.severity(), d.subject(), d.memberId(), d.at(),
+                        e, "Chưa đạt theo đánh giá đã được " + d.by() + " xác nhận" + (why == null || why.isBlank() ? "" : ": " + why),
+                        null));
+            }
+        }
     }
 
     private static RuleContext context(RepoFacts facts, Policy p, IdentityResolver resolver,

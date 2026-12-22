@@ -7,7 +7,9 @@ import com.contriblens.core.analysis.CommitReport;
 import com.contriblens.core.identity.Aliases;
 import com.contriblens.forge.ForgeData;
 import com.contriblens.forge.Snapshot;
+import com.contriblens.process.AiDecision;
 import com.contriblens.process.AiEvaluator;
+import com.contriblens.process.ExceptionRequest;
 import com.contriblens.process.Finding;
 import com.contriblens.process.PolicyHistory;
 import com.contriblens.process.PolicyTimeline;
@@ -201,7 +203,16 @@ final class ProcessCommand {
             if (forge != null) {
                 notes.addAll(GitHubArgs.describe(forge));
             }
-            ProcessReport report = new ProcessChecker(ai).check(facts, timeline, aliases, mergeByName, pts, forge)
+            List<AiDecision> decisions = List.of();
+            String saved = facts.readAt(facts.head(), AiDecision.FILE).orElse(null);
+            if (saved != null) {
+                try {
+                    decisions = AiDecision.parse(saved);
+                } catch (com.fasterxml.jackson.core.JsonProcessingException | java.time.DateTimeException e) {
+                    notes.add(AiDecision.FILE + " không đọc được, bỏ qua các quyết định về kết quả AI: " + e.getMessage());
+                }
+            }
+            ProcessReport report = new ProcessChecker(ai).withDecisions(decisions).check(facts, timeline, aliases, mergeByName, pts, forge)
                     .withNotes(notes);
             return new Outcome(report, facts.webUrl().orElse(null), forge);
         }
@@ -233,9 +244,14 @@ final class ProcessCommand {
         Map<String, String> names = new HashMap<>();
         r.members().forEach(m -> names.put(m.id(), m.name()));
         if (!r.aiReviews().isEmpty()) {
+            long open = r.aiReviews().stream().filter(x -> "fail".equals(x.verdict()) && x.decision() == null).count();
             long fail = r.aiReviews().stream().filter(x -> "fail".equals(x.verdict())).count();
             out.println("* AI đánh giá " + r.aiReviews().size() + " mục, cho là chưa đạt " + fail
-                    + ". Đây là gợi ý cần người xác nhận, không tính vào bảng dưới.");
+                    + ", trong đó " + open + " chờ người xác nhận. Mục chưa xác nhận không tính vào bảng dưới.");
+        }
+        long requests = r.exceptions().stream().filter(x -> x.status() == ExceptionRequest.Status.PENDING).count();
+        if (requests > 0) {
+            out.println("* " + requests + " đề nghị miễn trừ (Process-Exception) chờ duyệt, xem process.html.");
         }
         List<Finding> critical = r.findings().stream().filter(f -> !f.waived() && f.severity() == Severity.CRITICAL).toList();
         if (!critical.isEmpty()) {

@@ -82,7 +82,7 @@ public final class Pulls {
     }
 
     /** Review của người khác tác giả, gửi trước {@code until} (null = không giới hạn). */
-    static List<Review> reviewsByOthers(PullRequest p, Instant until) {
+    public static List<Review> reviewsByOthers(PullRequest p, Instant until) {
         return p.reviews().stream().filter(r -> r.author() != null && !r.author().equalsIgnoreCase(p.author()))
                 .filter(r -> r.submittedAt() != null && (until == null || !r.submittedAt().isAfter(until)))
                 .toList();

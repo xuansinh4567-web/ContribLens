@@ -2,6 +2,7 @@ package com.contriblens.cli;
 
 import com.contriblens.process.AiReview;
 import com.contriblens.process.Collaboration;
+import com.contriblens.process.ExceptionRequest;
 import com.contriblens.process.Finding;
 import com.contriblens.process.ProcessReport;
 import com.contriblens.process.Subject;
@@ -140,6 +141,7 @@ final class ProcessHtml {
 
         collaboration(h, r, names);
         aiReviews(h, r, names, webUrl);
+        exceptions(h, r.exceptions(), names, webUrl);
         if (!r.manualChecks().isEmpty()) {
             h.append("<h3>Cần người kiểm tra</h3>\n<p class=\"small\">Quy ước của nhóm mà công cụ không kiểm tra được từ lịch sử git.</p>\n<ul class=\"reasons\">\n");
             r.manualChecks().forEach(c -> h.append("<li>☐ ").append(esc(c)).append("</li>\n"));
@@ -164,15 +166,49 @@ final class ProcessHtml {
         }
     }
 
+    /** Đề nghị miễn trừ, kèm đoạn YAML để người duyệt chép vào file quy tắc. */
+    static void exceptions(StringBuilder h, List<ExceptionRequest> list, Map<String, String> names, String webUrl) {
+        if (list.isEmpty()) {
+            return;
+        }
+        h.append("<h3>Đề nghị miễn trừ</h3>\n<p class=\"small\">Người viết commit ghi <code>Process-Exception</code>. Vi phạm vẫn tính ")
+                .append("cho tới khi người duyệt chép dòng miễn trừ vào khối <code>waivers</code> của file quy tắc.</p>\n")
+                .append("<div class=\"wide\"><table>\n<thead><tr><th>Quy tắc</th><th>Thành viên</th><th>Commit</th><th>Lý do</th>")
+                .append("<th>Trạng thái</th><th>Dòng miễn trừ</th></tr></thead>\n<tbody>\n");
+        for (ExceptionRequest x : list) {
+            h.append("<tr><td><code>").append(esc(x.ruleId())).append("</code></td><td>")
+                    .append(esc(names.getOrDefault(x.memberId(), x.memberId()))).append("</td><td>")
+                    .append(subject(com.contriblens.process.Subject.commit(x.commit()), webUrl)).append("</td><td>").append(esc(x.reason()))
+                    .append("</td><td>").append(esc(x.status().label)).append("</td><td>");
+            if (x.status() == ExceptionRequest.Status.PENDING) {
+                h.append("<code>- {rule: ").append(esc(x.ruleId())).append(", commit: ").append(esc(yaml(x.commit().substring(0, 10))))
+                        .append(", reason: ").append(esc(yaml(x.reason()))).append(", approved_by: \"\"}</code>");
+            }
+            h.append("</td></tr>\n");
+        }
+        h.append("</tbody>\n</table></div>\n");
+    }
+
+    /** Chuỗi trong nháy kép, hợp lệ cả trong JSON lẫn YAML. */
+    private static String yaml(String s) {
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
     private static void aiReviews(StringBuilder h, ProcessReport r, Map<String, String> names, String webUrl) {
         if (r.aiReviews().isEmpty()) {
             return;
         }
         List<AiReview> shown = r.aiReviews().stream().filter(a -> !"pass".equals(a.verdict())).toList();
         h.append("<h3>AI đánh giá, cần người xác nhận</h3>\n<div class=\"note\">Đây là gợi ý của AI (")
-                .append(esc(r.aiReviews().get(0).model())).append("), <b>không tính là vi phạm và không vào tỉ lệ tuân thủ</b>. ")
+                .append(esc(r.aiReviews().get(0).model())).append("), <b>không tính là vi phạm và không vào tỉ lệ tuân thủ</b> cho tới khi có người xác nhận. ")
                 .append("Đã đánh giá ").append(r.aiReviews().size()).append(" mục, ").append(r.aiReviews().size() - shown.size())
-                .append(" mục AI cho là đạt.</div>\n");
+                .append(" mục AI cho là đạt.");
+        long decided = r.aiReviews().stream().filter(a -> a.decision() != null).count();
+        if (decided > 0) {
+            long agreed = r.aiReviews().stream().filter(a -> a.decision() != null && a.decision().confirmed()).count();
+            h.append(" Người duyệt đã xem ").append(decided).append(" mục và đồng ý với AI ").append(agreed).append(" mục.");
+        }
+        h.append("</div>\n");
         if (shown.isEmpty()) {
             return;
         }
@@ -182,7 +218,9 @@ final class ProcessHtml {
             h.append("<tr><td><code>").append(esc(a.ruleId())).append("</code></td><td>")
                     .append(esc(names.getOrDefault(a.memberId(), a.memberId()))).append("</td><td>")
                     .append(subject(a.subject(), webUrl)).append("</td><td>")
-                    .append("fail".equals(a.verdict()) ? "Chưa đạt" : "Không chắc").append("</td><td>").append(esc(a.reason()));
+                    .append("fail".equals(a.verdict()) ? "Chưa đạt" : "Không chắc")
+                    .append(a.decision() == null ? "" : "<br><span class=\"small\">" + esc(a.decision().by())
+                            + (a.decision().confirmed() ? " đã xác nhận" : " đã bác bỏ") + "</span>").append("</td><td>").append(esc(a.reason()));
             a.quotes().forEach(q -> h.append("<br><span class=\"small\">“").append(esc(q)).append("”</span>"));
             h.append("</td></tr>\n");
         }

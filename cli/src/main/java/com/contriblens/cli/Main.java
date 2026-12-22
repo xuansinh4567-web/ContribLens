@@ -35,7 +35,7 @@ public final class Main {
     /** Chạy lệnh và trả về mã thoát: 0 thành công, 1 lỗi khi phân tích, 2 sai cách dùng. */
     static int run(String[] args, PrintStream out, PrintStream err) {
         List<String> list = Arrays.asList(args);
-        if (list.isEmpty() || (list.contains("-h") || list.contains("--help")) && !List.of("process", "policy").contains(list.get(0))) {
+        if (list.isEmpty() || (list.contains("-h") || list.contains("--help")) && !List.of("process", "policy", "ai").contains(list.get(0))) {
             out.print(CliArgs.USAGE);
             return list.isEmpty() ? 2 : 0;
         }
@@ -44,8 +44,11 @@ public final class Main {
             return 0;
         }
         if (list.contains("-h") || list.contains("--help")) {
-            out.print(ProcessCommand.USAGE);
+            out.print(list.get(0).equals("ai") ? AiCommand.USAGE : ProcessCommand.USAGE);
             return 0;
+        }
+        if (list.get(0).equals("ai")) {
+            return AiCommand.run(list.subList(1, list.size()), out, err);
         }
         if (list.get(0).equals("process")) {
             return ProcessCommand.process(list.subList(1, list.size()), out, err);
@@ -54,7 +57,7 @@ public final class Main {
             return ProcessCommand.policy(list.subList(1, list.size()), out, err);
         }
         if (!list.get(0).equals("analyze")) {
-            err.println("Lệnh không hợp lệ: " + list.get(0) + ". Có các lệnh analyze, process, policy.");
+            err.println("Lệnh không hợp lệ: " + list.get(0) + ". Có các lệnh analyze, process, policy, ai.");
             err.print(CliArgs.USAGE);
             return 2;
         }

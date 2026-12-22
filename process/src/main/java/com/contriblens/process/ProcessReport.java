@@ -9,17 +9,19 @@ import java.util.List;
  * hệt từng byte.
  *
  * @param aiReviews đánh giá của AI, chờ người xác nhận; rỗng khi không bật AI
+ * @param exceptions đề nghị miễn trừ ghi trong commit message
  * @param manualChecks quy ước người xem phải tự kiểm tra, từ phiên bản policy mới nhất
  * @param collaboration phần phối hợp của từng người đếm từ GitHub; rỗng khi không có dữ liệu GitHub
  */
 public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyVersion> policies, List<RuleInfo> rules,
                             List<MemberInfo> members, List<Finding> findings, List<Tally> tallies,
                             List<RuleCompliance> ruleCompliance, List<MemberCompliance> memberCompliance,
-                            List<Collaboration> collaboration, List<AiReview> aiReviews, List<String> manualChecks,
+                            List<Collaboration> collaboration, List<AiReview> aiReviews,
+                            List<ExceptionRequest> exceptions, List<String> manualChecks,
                             List<String> notes) {
 
     /** Phiên bản bộ kiểm tra quy trình; đổi khi cách phát hiện của quy tắc thay đổi. */
-    public static final String ENGINE_VERSION = "0.6.0";
+    public static final String ENGINE_VERSION = "0.7.0";
 
     /** @param forgeSha256 SHA-256 của dữ liệu GitHub đã dùng, {@code null} nếu không dùng */
     public record Fingerprint(String head, String policySha256, String forgeSha256, String engineVersion) {
@@ -71,7 +73,7 @@ public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyV
         List<String> all = new java.util.ArrayList<>(extra);
         all.addAll(notes);
         return new ProcessReport(fingerprint, branch, policies, rules, members, findings, tallies, ruleCompliance,
-                memberCompliance, collaboration, aiReviews, manualChecks, all);
+                memberCompliance, collaboration, aiReviews, exceptions, manualChecks, all);
     }
 
     public ProcessReport {
@@ -84,6 +86,7 @@ public record ProcessReport(Fingerprint fingerprint, String branch, List<PolicyV
         memberCompliance = List.copyOf(memberCompliance);
         collaboration = List.copyOf(collaboration);
         aiReviews = List.copyOf(aiReviews);
+        exceptions = List.copyOf(exceptions);
         manualChecks = List.copyOf(manualChecks);
         notes = List.copyOf(notes);
     }

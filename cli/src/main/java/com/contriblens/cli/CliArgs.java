@@ -18,6 +18,7 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
                        contriblens process <thư mục repo> [tùy chọn]   (xem contriblens process --help)
                        contriblens policy init | check | compile | dry-run | approve
                                                                       (xem contriblens policy --help)
+                       contriblens ai list | confirm | reject         xác nhận kết luận của AI (xem contriblens ai --help)
 
             Tùy chọn:
               --branch <nhánh>      nhánh cần phân tích (mặc định: nhánh mặc định của remote,
