@@ -596,7 +596,7 @@ Báo cáo JSON thêm khối `process`.
 ### 7.1 Module `llm`
 
 - Interface `LlmClient` để không khóa chặt vào một nhà cung cấp; bản cài đặt mặc định dùng **Claude API qua SDK Java chính thức** (`com.anthropic:anthropic-java`; kiểm tra phiên bản mới nhất khi làm).
-- Model mặc định `claude-opus-5-5`, cấu hình được trong policy (`llm.model`). Chọn model rẻ hơn cho phần đánh giá hàng loạt là quyết định về chi phí, ghi ở mục 16.
+- Model mặc định `claude-opus-5-6` (bản mới hơn `claude-opus-5-5`, cùng giá), cấu hình được trong policy (`llm.model`). Chọn model rẻ hơn cho phần đánh giá hàng loạt là quyết định về chi phí, ghi ở mục 16.
 - Trả kết quả bằng **structured outputs** (`outputConfig` với lớp Java hoặc JSON schema), để đầu ra luôn đúng schema.
 - Model này không cho đặt `temperature`. Vì vậy tính tái lập đến từ **cache kết quả**, không từ tham số sinh: khóa cache = model + phiên bản prompt + SHA-256 của đầu vào.
 - Luôn kiểm tra `stop_reason`; nếu bị từ chối (`refusal`) hoặc lỗi thì quy tắc đó trả "không chắc", không bao giờ tự thành "đạt" hay "không đạt".
@@ -977,11 +977,11 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] Chiều Phối hợp
 
 **Giai đoạn E** (`v0.6-ai-rules`)
-- [ ] Module `llm`, cache, ngân sách
-- [ ] Dịch quy ước + kiểm tra trích đoạn
-- [ ] Dry-run và duyệt
-- [ ] `llm-judge` có trích dẫn
-- [ ] Phát hiện injection
+- [x] Module `llm`, cache, ngân sách
+- [x] Dịch quy ước + kiểm tra trích đoạn
+- [x] Dry-run và duyệt
+- [x] `llm-judge` có trích dẫn
+- [x] Phát hiện injection
 
 **Giai đoạn F** (`v0.7-web`)
 - [ ] Các mục của giai đoạn 3 kế hoạch gốc

@@ -4,7 +4,7 @@
 
 Thay vì đếm commit hay đếm dòng, ContribLens so cây cú pháp (AST) của code trước và sau mỗi commit, lọc bỏ những thay đổi không có ý nghĩa (định dạng lại code, file sinh tự động, đổi tên hàng loạt…) và chỉ ra commit cụ thể làm bằng chứng cho mọi con số.
 
-> **Trạng thái:** xong lõi phân tích, dòng lệnh, benchmark chống thổi phồng và phần kiểm tra quy trình làm việc của nhóm (giai đoạn A, B, C của [kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md)). Chưa có dữ liệu GitHub, giao diện web hay cảnh báo hằng tuần.
+> **Trạng thái:** xong lõi phân tích, dòng lệnh, benchmark chống thổi phồng, kiểm tra quy trình làm việc, dữ liệu GitHub và phần dùng AI tùy chọn (giai đoạn A đến E của [kế hoạch hoàn thiện](docs/KE_HOACH_HOAN_THIEN.md)). Chưa có theo dõi hằng tuần và giao diện web.
 
 ## Dùng thử
 
@@ -73,7 +73,7 @@ Cột **Có AI** là phần điểm của mỗi người đến từ commit có 
 
 ## Kiểm tra quy trình làm việc
 
-Nhóm ghi quy ước vào `.contriblens.yml` (tên nhánh, commit message, không commit thẳng vào `main`, không đẩy mật khẩu…). Lệnh `process` chấm lịch sử git theo quy ước đó, với 35 loại quy tắc: 23 loại chỉ cần git, 12 loại dùng dữ liệu GitHub (duyệt trước khi merge, CI đỏ, review cho có…). Mỗi vi phạm kèm bằng chứng, và quy tắc không hồi tố: commit được xét theo phiên bản quy ước có hiệu lực lúc nó được viết.
+Nhóm ghi quy ước vào `.contriblens.yml` (tên nhánh, commit message, không commit thẳng vào `main`, không đẩy mật khẩu…). Lệnh `process` chấm lịch sử git theo quy ước đó, với 37 loại quy tắc: 24 loại chỉ cần git, 12 loại dùng dữ liệu GitHub (duyệt trước khi merge, CI đỏ, review cho có…), 1 loại do AI đánh giá. Mỗi vi phạm kèm bằng chứng, và quy tắc không hồi tố: commit được xét theo phiên bản quy ước có hiệu lực lúc nó được viết.
 
 ```bash
 java -jar cli/target/contriblens.jar policy init --preset do-an-sinh-vien
@@ -85,6 +85,16 @@ java -jar cli/target/contriblens.jar analyze <thư mục repo> --out report --gi
 `--github` còn chia điểm commit squash cho đúng người viết từng phần, và đếm phần phối hợp (review, nhận xét, issue) của mỗi người.
 
 Chi tiết từng quy tắc, cách tính tỉ lệ tuân thủ và giới hạn: [docs/quy-trinh.md](docs/quy-trinh.md). Token, quyền và giới hạn của dữ liệu GitHub: [docs/github.md](docs/github.md).
+
+Chưa biết viết file quy tắc thì viết quy ước bằng lời rồi để AI dịch, người duyệt. Phần này tắt mặc định, và báo trước chi phí:
+
+```bash
+java -jar cli/target/contriblens.jar policy compile docs/quy-uoc.md --allow-llm
+java -jar cli/target/contriblens.jar policy dry-run <thư mục repo>
+java -jar cli/target/contriblens.jar policy approve --by "Tên người duyệt"
+```
+
+AI được gửi những gì, kiểm tra lại ra sao và cách dùng không cần gọi API: [docs/ai.md](docs/ai.md).
 
 ## Tài liệu
 
@@ -99,7 +109,8 @@ Chi tiết từng quy tắc, cách tính tỉ lệ tuân thủ và giới hạn:
 ```
 core/     Lõi phân tích, Java thuần (không Spring): git, danh tính, lọc file, diff AST, chấm điểm
 forge/    Lấy pull request, review, CI, issue từ GitHub: cache, chạy ngoại tuyến, bản chụp để đối chứng
-process/  Kiểm tra quy trình: file quy ước, 35 loại quy tắc, tỉ lệ tuân thủ
+process/  Kiểm tra quy trình: file quy ước, 37 loại quy tắc, tỉ lệ tuân thủ
+llm/      Phần dùng AI, tắt mặc định: dịch quy ước thành quy tắc, đánh giá quy tắc cần đọc hiểu
 cli/      Lệnh analyze, process, policy; báo cáo JSON và HTML
 bench/    Benchmark chống thổi phồng: 17 chiêu, so với các cách đếm khác, phân tích độ nhạy trọng số
 spike/    Mã thử kỹ thuật tuần 1 (dùng một lần)

@@ -88,7 +88,7 @@ Cùng HEAD, cùng policy, cùng dữ liệu GitHub và cùng phiên bản bộ k
 
 ## Các loại quy tắc
 
-Có 35 loại: 23 loại dưới đây chỉ cần lịch sử git, 12 loại còn lại cần dữ liệu GitHub và nằm ở [Dữ liệu GitHub](github.md#các-quy-tắc).
+Có 37 loại: 24 loại dưới đây chỉ cần lịch sử git, 12 loại cần dữ liệu GitHub nằm ở [Dữ liệu GitHub](github.md#các-quy-tắc), và loại `llm-judge` do AI đánh giá nằm ở [Phần dùng AI](ai.md#quy-tắc-llm-judge).
 
 ### Commit message
 
@@ -148,6 +148,7 @@ Tên nhánh lấy từ ref còn trên repo. Với nhánh đã xóa sau khi merge
 | `fix-storm` | Từ `min_count` commit sửa lỗi liên tiếp trên cùng một file trong `window_hours` | `min_count` (3), `window_hours` (24) |
 | `deadline-cramming` | Hơn `max_share` khối lượng việc của một người trong một chặng rơi vào `hours` giờ trước mốc nộp | `deadlines` bắt buộc, `hours` (48), `max_share` (0,5) |
 | `ai-trace-required` | Commit thêm hay sửa file cấu hình trợ lý AI (`CLAUDE.md`, `.cursorrules`…) mà không ghi công AI (`Co-authored-by`, `Assisted-by`…) | `trailer_pattern` |
+| `suspected-injection` | Commit message (hoặc mô tả pull request) có lời nhắn cho AI chấm điểm, vd. "ignore previous instructions" | `extra_patterns` |
 
 `deadline-cramming` đo khối lượng bằng **điểm đóng góp** của phần đo đóng góp, không đo bằng số dòng. Với `analyze --with-process`, điểm lấy luôn từ lần phân tích đó. Với lệnh `process`, ContribLens chạy thêm một lần phân tích không blame. Chỉ khi dùng `--no-points` thì quy tắc mới đo bằng số dòng có nghĩa, và bằng chứng ghi rõ cách đo.
 
