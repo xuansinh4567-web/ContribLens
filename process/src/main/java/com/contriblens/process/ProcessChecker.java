@@ -29,6 +29,7 @@ import java.util.TreeMap;
 public final class ProcessChecker {
 
     private final Map<String, Rule> rules;
+    private final AiEvaluator ai;
 
     public ProcessChecker() {
         this(Rules.all());
@@ -36,6 +37,13 @@ public final class ProcessChecker {
 
     ProcessChecker(Map<String, Rule> rules) {
         this.rules = Map.copyOf(rules);
+        this.ai = null;
+    }
+
+    /** @param ai phần AI đánh giá cho quy tắc {@code llm-judge}; {@code null} thì các quy tắc đó bị bỏ qua kèm ghi chú */
+    public ProcessChecker(AiEvaluator ai) {
+        this.rules = Rules.all();
+        this.ai = ai;
     }
 
     private record Key(String ruleId, String memberId, Subject subject) {
@@ -74,6 +82,8 @@ public final class ProcessChecker {
         Set<Key> opportunities = new LinkedHashSet<>();
         List<Finding> findings = new ArrayList<>();
         Set<String> needGitHub = new LinkedHashSet<>();
+        Set<String> needAi = new LinkedHashSet<>();
+        List<AiReview> aiReviews = new ArrayList<>();
         Map<String, ProcessReport.RuleInfo> ruleInfo = new LinkedHashMap<>();
         Set<String> unsupported = new LinkedHashSet<>();
         List<PolicyTimeline.Entry> entries = timeline.entries();
@@ -89,6 +99,15 @@ public final class ProcessChecker {
                 Rule rule = rules.get(spec.type());
                 if (type.github() && forge == null) {
                     needGitHub.add(spec.id());
+                    continue;
+                }
+                if (type.ai()) {
+                    if (ai == null || !p.llm().enabled()) {
+                        needAi.add(spec.id());
+                    } else {
+                        aiReviews.addAll(ai.evaluate(context(facts, p, resolver, t -> timeline.covers(index, t), points,
+                                forge, logins), spec, notes::add));
+                    }
                     continue;
                 }
                 if (rule == null) {
@@ -125,6 +144,10 @@ public final class ProcessChecker {
         if (!needGitHub.isEmpty()) {
             notes.add("Cần dữ liệu GitHub (chạy với --github), bỏ qua: " + String.join(", ", needGitHub) + ".");
         }
+        if (!needAi.isEmpty()) {
+            notes.add("Quy tắc AI đánh giá không chạy (cần llm.enabled: true trong policy và --allow-llm): "
+                    + String.join(", ", needAi) + ".");
+        }
         if (!unsupported.isEmpty()) {
             notes.add("Chưa hỗ trợ, bỏ qua: " + String.join(", ", unsupported) + ".");
         }
@@ -158,6 +181,8 @@ public final class ProcessChecker {
         logins.values().forEach(m -> byId.putIfAbsent(m.id(), m));
         tallies.forEach(t -> names.put(t.memberId(), byId.containsKey(t.memberId())
                 ? byId.get(t.memberId()).displayName() : t.memberId()));
+        aiReviews.forEach(a -> names.put(a.memberId(), byId.containsKey(a.memberId())
+                ? byId.get(a.memberId()).displayName() : a.memberId()));
         collaboration.forEach(c -> names.put(c.memberId(), byId.get(c.memberId()).displayName()));
         List<ProcessReport.MemberInfo> members = new ArrayList<>();
         names.forEach((id, n) -> members.add(new ProcessReport.MemberInfo(id, n)));
@@ -172,7 +197,8 @@ public final class ProcessChecker {
                         forge == null ? null : Snapshot.sha256(forge), ProcessReport.ENGINE_VERSION),
                 facts.target(), versions, List.copyOf(ruleInfo.values()), members, result, tallies,
                 Compliance.byRule(List.copyOf(ruleInfo.values()), tallies),
-                Compliance.byMember(List.copyOf(ruleInfo.values()), tallies, result), collaboration, notes);
+                Compliance.byMember(List.copyOf(ruleInfo.values()), tallies, result), collaboration, aiReviews,
+                timeline.latest().manualChecks(), notes);
     }
 
     private static RuleContext context(RepoFacts facts, Policy p, IdentityResolver resolver,

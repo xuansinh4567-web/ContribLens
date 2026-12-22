@@ -13,7 +13,7 @@ import static com.contriblens.process.policy.ParamSpec.optional;
 import static com.contriblens.process.policy.ParamSpec.range;
 import static com.contriblens.process.policy.ParamSpec.required;
 
-/** Danh mục các loại quy tắc: phần chỉ cần lịch sử git (kế hoạch mục 5.3) và phần cần dữ liệu GitHub (mục 6.3). */
+/** Danh mục các loại quy tắc: phần chỉ cần lịch sử git (kế hoạch mục 5.3), phần cần dữ liệu GitHub (mục 6.3) và phần do AI đánh giá (mục 7.3). */
 public final class RuleTypes {
 
     static final List<String> CONVENTIONAL_TYPES = List.of(
@@ -96,6 +96,9 @@ public final class RuleTypes {
                 optional("trailer_pattern", Kind.REGEX,
                         "(?im)^(co-authored-by|assisted-by|generated-by):.*(claude|copilot|gpt|openai|cursor|gemini|codeium|ai\\b)"));
 
+        add("suspected-injection", Subject.COMMIT, "Không cài lời nhắn cho AI chấm điểm vào commit hoặc pull request",
+                optional("extra_patterns", Kind.STRINGS, List.of()));
+
         github("pr-required", Subject.COMMIT, "Commit vào nhánh được bảo vệ phải qua pull request",
                 optional("branches", Kind.STRINGS, null));
         github("pr-approval", Subject.PULL_REQUEST, "Pull request được duyệt trước khi merge",
@@ -121,17 +124,23 @@ public final class RuleTypes {
                 range("max_days", Kind.INT, 7, 1, 365));
         github("force-push-after-review", Subject.PULL_REQUEST, "Không force-push sau khi đã có review");
         github("issue-assigned", Subject.ISSUE, "Issue có người được giao trước khi đóng");
+
+        ALL.put("llm-judge", new RuleType("llm-judge", Subject.COMMIT, "AI đánh giá theo câu hỏi của nhóm", List.of(
+                required("question", Kind.STRING),
+                oneOf("scope", Kind.STRING, false, "commit", List.of("commit", "pull_request", "review")),
+                oneOf("input", Kind.STRING, false, "summary", List.of("summary", "diff")),
+                range("sample", Kind.NUMBER, 1.0, 0.01, 1.0)), false, true));
     }
 
     private RuleTypes() {
     }
 
     private static void add(String type, Subject subject, String description, ParamSpec... params) {
-        ALL.put(type, new RuleType(type, subject, description, List.of(params), false));
+        ALL.put(type, new RuleType(type, subject, description, List.of(params), false, false));
     }
 
     private static void github(String type, Subject subject, String description, ParamSpec... params) {
-        ALL.put(type, new RuleType(type, subject, description, List.of(params), true));
+        ALL.put(type, new RuleType(type, subject, description, List.of(params), true, false));
     }
 
     public static Optional<RuleType> find(String type) {

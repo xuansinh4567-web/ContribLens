@@ -3,6 +3,7 @@ package com.contriblens.process;
 import com.contriblens.process.rules.BranchRules;
 import com.contriblens.process.rules.ContentRules;
 import com.contriblens.process.rules.HygieneRules;
+import com.contriblens.process.rules.InjectionRule;
 import com.contriblens.process.rules.MessageRules;
 import com.contriblens.process.rules.PracticeRules;
 import com.contriblens.process.rules.ProtectedBranchRules;
@@ -32,7 +33,7 @@ public final class Rules {
                 new ContentRules.LargeBinary(), new SecretRule(),
                 new HygieneRules.Timestamp(), new HygieneRules.Identity(),
                 new PracticeRules.TestsWithCode(), new PracticeRules.FixStorm(), new PracticeRules.DeadlineCramming(),
-                new PracticeRules.AiTrace(),
+                new PracticeRules.AiTrace(), new InjectionRule(),
                 new PullRequestRules.Required(), new PullRequestRules.Approval(), new PullRequestRules.SelfMerge(),
                 new PullRequestRules.Size(), new PullRequestRules.Description(), new PullRequestRules.LinksIssue(),
                 new ReviewRules.RubberStamp(), new ReviewRules.MergeOnRed(), new ReviewRules.Latency(),

@@ -141,8 +141,9 @@ class PolicyLoaderTest {
     }
 
     @Test
-    void catalogHas23GitOnlyAnd12GitHubRuleTypes() {
-        assertEquals(23, RuleTypes.all().stream().filter(t -> !t.github()).count());
+    void catalogHas24GitOnly12GitHubAndOneAiRuleType() {
+        assertEquals(24, RuleTypes.all().stream().filter(t -> !t.github() && !t.ai()).count());
+        assertEquals(1, RuleTypes.all().stream().filter(RuleType::ai).count());
         assertEquals(12, RuleTypes.all().stream().filter(RuleType::github).count());
     }
 

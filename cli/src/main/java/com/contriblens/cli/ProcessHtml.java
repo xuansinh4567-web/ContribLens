@@ -1,5 +1,6 @@
 package com.contriblens.cli;
 
+import com.contriblens.process.AiReview;
 import com.contriblens.process.Collaboration;
 import com.contriblens.process.Finding;
 import com.contriblens.process.ProcessReport;
@@ -138,6 +139,12 @@ final class ProcessHtml {
         h.append("</tbody>\n</table></div>\n");
 
         collaboration(h, r, names);
+        aiReviews(h, r, names, webUrl);
+        if (!r.manualChecks().isEmpty()) {
+            h.append("<h3>Cần người kiểm tra</h3>\n<p class=\"small\">Quy ước của nhóm mà công cụ không kiểm tra được từ lịch sử git.</p>\n<ul class=\"reasons\">\n");
+            r.manualChecks().forEach(c -> h.append("<li>☐ ").append(esc(c)).append("</li>\n"));
+            h.append("</ul>\n");
+        }
         weeks(h, r);
         findings(h, r, names, webUrl);
 
@@ -155,6 +162,31 @@ final class ProcessHtml {
             r.notes().forEach(n -> h.append("<li>").append(esc(n)).append("</li>\n"));
             h.append("</ul>\n");
         }
+    }
+
+    private static void aiReviews(StringBuilder h, ProcessReport r, Map<String, String> names, String webUrl) {
+        if (r.aiReviews().isEmpty()) {
+            return;
+        }
+        List<AiReview> shown = r.aiReviews().stream().filter(a -> !"pass".equals(a.verdict())).toList();
+        h.append("<h3>AI đánh giá, cần người xác nhận</h3>\n<div class=\"note\">Đây là gợi ý của AI (")
+                .append(esc(r.aiReviews().get(0).model())).append("), <b>không tính là vi phạm và không vào tỉ lệ tuân thủ</b>. ")
+                .append("Đã đánh giá ").append(r.aiReviews().size()).append(" mục, ").append(r.aiReviews().size() - shown.size())
+                .append(" mục AI cho là đạt.</div>\n");
+        if (shown.isEmpty()) {
+            return;
+        }
+        h.append("<div class=\"wide\"><table>\n<thead><tr><th>Quy tắc</th><th>Thành viên</th><th>Đối tượng</th>")
+                .append("<th>Kết luận</th><th>Lý do và trích dẫn</th></tr></thead>\n<tbody>\n");
+        for (AiReview a : shown) {
+            h.append("<tr><td><code>").append(esc(a.ruleId())).append("</code></td><td>")
+                    .append(esc(names.getOrDefault(a.memberId(), a.memberId()))).append("</td><td>")
+                    .append(subject(a.subject(), webUrl)).append("</td><td>")
+                    .append("fail".equals(a.verdict()) ? "Chưa đạt" : "Không chắc").append("</td><td>").append(esc(a.reason()));
+            a.quotes().forEach(q -> h.append("<br><span class=\"small\">“").append(esc(q)).append("”</span>"));
+            h.append("</td></tr>\n");
+        }
+        h.append("</tbody>\n</table></div>\n");
     }
 
     private static void collaboration(StringBuilder h, ProcessReport r, Map<String, String> names) {

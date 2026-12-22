@@ -37,10 +37,11 @@ public final class PolicyLoader {
     /** Múi giờ mặc định cho ngày giờ không ghi múi giờ. */
     public static final String DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh";
 
-    private static final Set<String> TOP = Set.of("policy", "defaults", "rules", "waivers");
+    private static final Set<String> TOP = Set.of("policy", "defaults", "rules", "waivers", "manual_checks", "llm");
     private static final Set<String> POLICY = Set.of("name", "version", "effective_from", "approved_by", "source",
             "source_sha256", "timezone");
     private static final Set<String> DEFAULTS = Set.of("protected_branches", "ignore_authors");
+    private static final Set<String> LLM = Set.of("enabled", "model");
     private static final Set<String> RULE = Set.of("id", "type", "severity", "params");
     private static final Set<String> WAIVER = Set.of("rule", "commit", "branch", "pull_request", "member", "reason", "approved_by");
 
@@ -139,11 +140,33 @@ public final class PolicyLoader {
                 }
             }
         }
+        List<String> manual = stringsOrOne(root.path("manual_checks"), "manual_checks");
+        Policy.Llm llm = llm(root.path("llm"));
         if (!problems.isEmpty()) {
             return new Result(null, List.copyOf(problems));
         }
         return new Result(new Policy(name, version, effective, approvedBy, source, sourceSha, protectedBranches, ignore,
-                rules, waivers, sha256(text)), List.of());
+                rules, waivers, manual, llm, sha256(text)), List.of());
+    }
+
+    private Policy.Llm llm(JsonNode n) {
+        if (n.isMissingNode() || n.isNull()) {
+            return Policy.Llm.OFF;
+        }
+        if (!n.isObject()) {
+            problems.add("llm: phải là object có enabled, model.");
+            return Policy.Llm.OFF;
+        }
+        unknownKeys(n, LLM, "llm.");
+        JsonNode enabled = n.path("enabled");
+        if (!enabled.isBoolean()) {
+            problems.add("llm.enabled: phải là true hoặc false.");
+        }
+        String model = text(n, "model", "llm.model", false);
+        if (model != null && !model.matches("[A-Za-z0-9][A-Za-z0-9._:/-]{1,99}")) {
+            problems.add("llm.model: tên model không hợp lệ.");
+        }
+        return new Policy.Llm(enabled.asBoolean(false), model == null ? Policy.DEFAULT_MODEL : model);
     }
 
     private RuleSpec rule(JsonNode n, String at) {
@@ -408,7 +431,8 @@ public final class PolicyLoader {
         }
     }
 
-    static String sha256(String text) {
+    /** SHA-256 của một văn bản, dạng hex chữ thường. */
+    public static String sha256(String text) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {

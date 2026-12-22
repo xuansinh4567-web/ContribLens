@@ -12,7 +12,7 @@ class RulesTest {
 
     @Test
     void everyCatalogTypeHasAnImplementation() {
-        List<String> catalog = RuleTypes.all().stream().map(RuleType::type).sorted().toList();
+        List<String> catalog = RuleTypes.all().stream().filter(t -> !t.ai()).map(RuleType::type).sorted().toList();
         assertEquals(catalog, Rules.all().keySet().stream().sorted().toList());
     }
 }

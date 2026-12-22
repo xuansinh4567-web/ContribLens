@@ -114,6 +114,27 @@ public final class SecretRule implements Rule {
         return out;
     }
 
+    /** Dòng code với mọi giá trị bí mật nhận ra được bị che, để gửi ra ngoài (vd. cho AI đánh giá). */
+    public static String redact(String path, String line) {
+        String out = line;
+        for (Kind k : TOKENS) {
+            out = replace(k.pattern().matcher(out), v -> true, out);
+        }
+        return CONFIG_FILE.matcher(path).matches() ? replace(ASSIGNMENT.matcher(out), v -> !placeholder(v, Set.of()), out) : out;
+    }
+
+    private static String replace(Matcher m, java.util.function.Predicate<String> secret, String line) {
+        StringBuilder sb = new StringBuilder();
+        int last = 0;
+        while (m.find()) {
+            if (secret.test(m.group("v"))) {
+                sb.append(line, last, m.start("v")).append("[đã che]");
+                last = m.end("v");
+            }
+        }
+        return sb.append(line.substring(last)).toString();
+    }
+
     /** Giá trị mẫu hiển nhiên: biến môi trường, chuỗi trong danh sách cho phép, toàn một ký tự lặp. */
     static boolean placeholder(String v, Set<String> allowed) {
         String lower = v.toLowerCase(Locale.ROOT);
