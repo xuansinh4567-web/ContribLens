@@ -19,7 +19,7 @@ import java.util.Locale;
 /** Điểm vào dòng lệnh. */
 public final class Main {
 
-    static final String VERSION = "0.2.0";
+    static final String VERSION = "0.6.0";
     /** Số thành viên in ra console; báo cáo HTML luôn có đủ. */
     static final int CONSOLE_ROWS = 20;
 

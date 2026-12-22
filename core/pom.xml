@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.contriblens</groupId>
         <artifactId>contriblens-parent</artifactId>
-        <version>0.2.0</version>
+        <version>0.6.0</version>
     </parent>
 
     <artifactId>contriblens-core</artifactId>
