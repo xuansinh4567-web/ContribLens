@@ -73,15 +73,18 @@ Cột **Có AI** là phần điểm của mỗi người đến từ commit có 
 
 ## Kiểm tra quy trình làm việc
 
-Nhóm ghi quy ước vào `.contriblens.yml` (tên nhánh, commit message, không commit thẳng vào `main`, không đẩy mật khẩu…). Lệnh `process` chấm lịch sử git theo quy ước đó, với 23 loại quy tắc. Mỗi vi phạm kèm bằng chứng, và quy tắc không hồi tố: commit được xét theo phiên bản quy ước có hiệu lực lúc nó được viết.
+Nhóm ghi quy ước vào `.contriblens.yml` (tên nhánh, commit message, không commit thẳng vào `main`, không đẩy mật khẩu…). Lệnh `process` chấm lịch sử git theo quy ước đó, với 35 loại quy tắc: 23 loại chỉ cần git, 12 loại dùng dữ liệu GitHub (duyệt trước khi merge, CI đỏ, review cho có…). Mỗi vi phạm kèm bằng chứng, và quy tắc không hồi tố: commit được xét theo phiên bản quy ước có hiệu lực lúc nó được viết.
 
 ```bash
 java -jar cli/target/contriblens.jar policy init --preset do-an-sinh-vien
 java -jar cli/target/contriblens.jar process <thư mục repo> --out report
 java -jar cli/target/contriblens.jar analyze <thư mục repo> --out report --with-process
+java -jar cli/target/contriblens.jar analyze <thư mục repo> --out report --github
 ```
 
-Chi tiết từng quy tắc, cách tính tỉ lệ tuân thủ và giới hạn: [docs/quy-trinh.md](docs/quy-trinh.md).
+`--github` còn chia điểm commit squash cho đúng người viết từng phần, và đếm phần phối hợp (review, nhận xét, issue) của mỗi người.
+
+Chi tiết từng quy tắc, cách tính tỉ lệ tuân thủ và giới hạn: [docs/quy-trinh.md](docs/quy-trinh.md). Token, quyền và giới hạn của dữ liệu GitHub: [docs/github.md](docs/github.md).
 
 ## Tài liệu
 
@@ -94,7 +97,8 @@ Chi tiết từng quy tắc, cách tính tỉ lệ tuân thủ và giới hạn:
 
 ```
 core/     Lõi phân tích, Java thuần (không Spring): git, danh tính, lọc file, diff AST, chấm điểm
-process/  Kiểm tra quy trình: file quy ước, 23 loại quy tắc, tỉ lệ tuân thủ
+forge/    Lấy pull request, review, CI, issue từ GitHub: cache, chạy ngoại tuyến, bản chụp để đối chứng
+process/  Kiểm tra quy trình: file quy ước, 35 loại quy tắc, tỉ lệ tuân thủ
 cli/      Lệnh analyze, process, policy; báo cáo JSON và HTML
 bench/    Benchmark chống thổi phồng: 17 chiêu, so với các cách đếm khác, phân tích độ nhạy trọng số
 spike/    Mã thử kỹ thuật tuần 1 (dùng một lần)

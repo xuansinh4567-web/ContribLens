@@ -16,7 +16,12 @@ java -jar cli/target/contriblens.jar process <thư mục repo> --out report
 
 # Hoặc chấm chung với phần đo đóng góp, ra một báo cáo gộp
 java -jar cli/target/contriblens.jar analyze <thư mục repo> --out report --with-process
+
+# Thêm quy tắc về pull request, review, CI và issue
+java -jar cli/target/contriblens.jar process <thư mục repo> --github --out report
 ```
+
+Phần GitHub có tài liệu riêng: [Dữ liệu GitHub](github.md).
 
 Lệnh `process` ghi ra `process.html` và `process.json`. Báo cáo HTML gồm:
 
@@ -79,9 +84,11 @@ Miễn trừ có thể nhắm theo `commit`, `branch`, `member` hoặc kết h�
 - Tỉ lệ tổng của một người là `1 − Σ(trọng số × vi phạm) / Σ(trọng số × lần xét)`, trọng số theo mức: thông tin 0, nhẹ 1, nặng 3, nghiêm trọng 5. Con số này **chỉ để tham khảo**, vì nó trộn các quy tắc khác bản chất.
 - Vi phạm mức nghiêm trọng (lộ khóa, mật khẩu) luôn hiện đầu báo cáo và đầu kết quả dòng lệnh, dù tỉ lệ tổng cao.
 
-Cùng HEAD, cùng policy và cùng phiên bản bộ kiểm tra thì `process.json` giống hệt từng byte (có test).
+Cùng HEAD, cùng policy, cùng dữ liệu GitHub và cùng phiên bản bộ kiểm tra thì `process.json` giống hệt từng byte (có test).
 
 ## Các loại quy tắc
+
+Có 35 loại: 23 loại dưới đây chỉ cần lịch sử git, 12 loại còn lại cần dữ liệu GitHub và nằm ở [Dữ liệu GitHub](github.md#các-quy-tắc).
 
 ### Commit message
 
@@ -103,7 +110,7 @@ Merge commit, commit revert do git tạo và commit đầu tiên của repo khô
 | `stale-branch` | Nhánh chưa merge không có commit mới quá số ngày, tính tới HEAD | `max_days` (14) |
 | `branch-lifetime` | Từ commit đầu của nhánh tới lúc merge quá số ngày | `max_days` (7) |
 
-Tên nhánh lấy từ ref còn trên repo. Với nhánh đã xóa sau khi merge, tên lấy từ message merge (`Merge pull request #n from user/x`, `Merge branch 'x'`). Người chịu trách nhiệm một nhánh là tác giả commit đầu tiên chỉ có trên nhánh đó. Đây là cách tính gần đúng; khi có dữ liệu GitHub, ContribLens sẽ dùng tác giả pull request.
+Tên nhánh lấy từ ref còn trên repo. Với nhánh đã xóa sau khi merge, tên lấy từ message merge (`Merge pull request #n from user/x`, `Merge branch 'x'`). Người chịu trách nhiệm một nhánh là tác giả commit đầu tiên chỉ có trên nhánh đó. Đây là cách tính gần đúng, vì git không ghi ai tạo nhánh.
 
 ### Nhánh được bảo vệ
 
@@ -146,7 +153,7 @@ Tên nhánh lấy từ ref còn trên repo. Với nhánh đã xóa sau khi merge
 
 ## Giới hạn
 
-- Chưa đọc dữ liệu GitHub (pull request, review, người bấm merge). Nhánh vì vậy được gán cho tác giả commit đầu tiên, và "commit thẳng" được nhận ra qua cấu trúc lịch sử. Squash merge làm ngoài GitHub, không có hậu tố `(#n)`, sẽ bị tính là commit thẳng.
+- Nhánh được gán cho tác giả commit đầu tiên, và `no-direct-commit` nhận ra "commit thẳng" qua cấu trúc lịch sử. Squash merge không có hậu tố `(#n)` sẽ bị tính là commit thẳng. Có dữ liệu GitHub thì dùng `pr-required` để thay, chính xác hơn.
 - Phát hiện lộ khóa dựa trên mẫu đã biết và tên khóa trong file cấu hình. Nó không thay được công cụ chuyên dụng như gitleaks, và có thể bỏ sót khóa dạng lạ.
 - `timestamp-anomaly` và `fix-storm` chỉ là tín hiệu (mặc định mức thông tin), không phải bằng chứng gian lận.
 - Tỉ lệ tuân thủ đo việc làm đúng quy ước đã viết ra. Nó không đo chất lượng code hay mức đóng góp.
