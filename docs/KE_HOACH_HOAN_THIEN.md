@@ -701,6 +701,8 @@ Dùng cho quy tắc không viết thành máy được, ví dụ:
 
 ## 8. Giai đoạn F: Web app
 
+> **Đã bỏ khỏi phạm vi ngày 23/12/2026.** Bản 1.0 là công cụ dòng lệnh, kết quả là báo cáo HTML mở bằng trình duyệt. Phần dưới giữ lại để tham khảo.
+
 Giữ thiết kế ở kế hoạch gốc (mục 7: Spring Boot 3, OAuth2 GitHub, PostgreSQL + Flyway, hàng đợi `SKIP LOCKED`, React + Vite + Tailwind + Recharts), bổ sung phần quy trình.
 
 **Thời lượng:** 3 tuần. **Tag:** `v0.7-web`.
@@ -800,6 +802,8 @@ Kết quả nào không đạt thì ghi đúng và phân tích, như nguyên t�
 ---
 
 ## 11. Giai đoạn I: Hoàn thiện v1.0
+
+> Không còn web app nên Docker Compose được thay bằng một Docker image cho dòng lệnh, và mục "quyền truy cập dữ liệu giữa các nhóm" không còn áp dụng. Thêm lệnh `demo` để tạo repo mẫu.
 
 - Docker Compose cho toàn bộ hệ thống (app, worker, Postgres, frontend).
 - Xuất báo cáo PDF cho nhóm (đóng góp + quy trình).
@@ -918,7 +922,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 | 5 | Tài khoản Claude API để chạy E6, E7 | Cần có trước giai đoạn E | E, H |
 | 6 | Token GitHub (quyền đọc repo) để chạy giai đoạn D trên SWP391 | Dùng `gh auth token` có sẵn | D |
 | 7 | Sự đồng ý của các thành viên nhóm SWP391 để dùng repo làm dữ liệu E5 | Hỏi trước giai đoạn H; không có thì ẩn danh tuyệt đối hoặc thay repo khác | H |
-| 8 | Có giữ web app trong phạm vi không, hay dừng ở CLI + báo cáo | Giữ, nhưng là mục đầu tiên bị cắt nếu thiếu thời gian | F |
+| 8 | Có giữ web app trong phạm vi không, hay dừng ở CLI + báo cáo | **Đã chốt:** dừng ở CLI và báo cáo (23/12/2026) | F |
 | 9 | Câu hỏi để ngỏ ở tài liệu hướng dẫn: giữ số liệu minh họa hay thay bằng kết quả thật của petclinic | Thay bằng kết quả thật khi xong giai đoạn A | I |
 
 ---
@@ -993,10 +997,7 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] `llm-judge` có trích dẫn
 - [x] Phát hiện injection
 
-**Giai đoạn F** (`v0.7-web`)
-- [ ] Các mục của giai đoạn 3 kế hoạch gốc
-- [ ] Bảng policy, finding, waiver
-- [ ] Màn hình quy ước, tuân thủ, finding
+**Giai đoạn F** (`v0.7-web`): đã bỏ khỏi phạm vi, xem mục 8
 
 **Giai đoạn G** (`v0.8-signals`)
 - [x] Bản chụp tuần (đóng góp + quy trình)
@@ -1005,17 +1006,21 @@ Giữ danh sách của kế hoạch gốc (mục 10), thêm:
 - [x] Miễn trừ và xác nhận kết quả AI
 
 **Giai đoạn H** (`v0.9-eval`)
-- [ ] E1 (benchmark), E4 (hiệu năng), độ nhạy
-- [ ] E5 precision/recall quy tắc
+- [x] E1 (benchmark), E4 (hiệu năng), độ nhạy
+- [x] E5 phần tìm đủ vi phạm trên dữ liệu tự dựng
+- [ ] E5 phần báo đúng trên dữ liệu thật (cần hai người gán nhãn)
 - [ ] E6 dịch quy tắc
 - [ ] E7 AI đánh giá và injection
 - [ ] E2, E3 nếu có người tham gia
 
 **Giai đoạn I** (`v1.0`)
-- [ ] Docker Compose
+- [x] Docker image cho dòng lệnh (thay Docker Compose)
+- [x] Repo mẫu (`contriblens demo`)
+- [x] Rà soát bảo mật
 - [x] PDF (in từ trình duyệt)
-- [ ] README, video demo, hướng dẫn sử dụng
-- [ ] Tổng hợp kết quả đánh giá
+- [x] README, hướng dẫn sử dụng, kịch bản video
+- [ ] Quay video demo
+- [x] Tổng hợp kết quả đánh giá ([ket-qua-danh-gia.md](ket-qua-danh-gia.md))
 
 ---
 

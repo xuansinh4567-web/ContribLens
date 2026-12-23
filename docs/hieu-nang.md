@@ -31,6 +31,8 @@ Từng bước của SWP391 lúc máy hạ xung:
 
 Khi có commit mới, chỉ phần mới được tính. Thử với SWP391 lùi về 30 commit trên nhánh chính (110 commit tính cả các nhánh được merge vào), rồi phân tích lại bản đầy đủ: lần sau dùng lại 2.056 kết quả, tính mới 911, mất 73 s so với 89 s khi chạy từ đầu. Phần lớn thời gian còn lại là git blame (39 s), vì blame phải chạy lại hết mỗi khi đầu nhánh đổi. Các tuần cuối của đồ án cũng là lúc có những commit lớn nhất, nên RefactoringMiner vẫn tốn nhiều.
 
+Bản tin `weekly` không dùng blame nên nhanh hơn. Đo ngày 23/12/2026 trên cùng repo, đã có kết quả lưu từ một tuần trước đó: một tuần mới (19 commit) mất 26 giây, chạy lại mất 16 giây.
+
 ## Đã làm gì
 
 **1. Rút gọn edit script trong thời gian tuyến tính.** GumTree sinh edit script rồi gộp các nút được thêm hay xóa cả cây thành một thao tác. Bước gộp của thư viện duyệt lại cây con cho mỗi nút, nên chậm với file lớn. `EditScripts.simplified` làm cùng việc đó trong một lượt và nhớ kết quả từng nút, giữ nguyên thứ tự thao tác. Nhanh hơn 4 đến 15% tùy repo.
