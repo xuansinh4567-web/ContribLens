@@ -1,0 +1,41 @@
+# Quy ước của chính repo ContribLens. CI kiểm tra mỗi pull request theo file này (job "Team process").
+policy:
+  name: "Quy ước repo ContribLens"
+  version: 1
+  effective_from: 2026-12-22T23:09   # commit viết trước lúc này không bị xét
+
+defaults:
+  protected_branches: [main]
+
+rules:
+  - id: BR-NAME
+    type: branch-name
+    severity: major
+    params:
+      pattern: "^(feat|fix|docs|ci|chore|refactor|test|perf)/[a-z0-9][a-z0-9._-]{2,50}$"
+
+  - id: CM-FORMAT
+    type: commit-message-format
+    severity: major
+
+  - id: CM-VAGUE
+    type: commit-message-vague
+    severity: minor
+
+  - id: NO-WIP
+    type: wip-on-protected
+    severity: major
+
+  - id: NO-SECRETS
+    type: secret-in-diff
+    severity: critical
+
+  - id: NO-FORBIDDEN-FILES
+    type: forbidden-path
+    severity: major
+    params:
+      patterns: ["**/.env", "**/target/**", "**/*.log", "**/*.jar"]
+
+  - id: LARGE-BINARY
+    type: large-binary
+    severity: major
