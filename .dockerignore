@@ -1,0 +1,6 @@
+.git
+**/target
+work
+bench-results
+docs
+**/*.log

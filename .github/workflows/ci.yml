@@ -4,6 +4,7 @@ name: CI
 #   Build           code có biên dịch và đóng gói được không
 #   Test (<module>) module nào có test sai
 #   Team process    commit nào phạm quy ước trong .contriblens.yml
+#   Docker image    image có dựng được và phân tích được một repo không
 # Job đỏ nào cũng ghi lỗi kèm file và dòng vào phần Annotations và Summary của lần chạy.
 
 on:
@@ -64,6 +65,26 @@ jobs:
       - name: Report what failed
         if: failure()
         run: node .github/scripts/ci-report.mjs maven maven.log ${{ matrix.module }}
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build -t contriblens .
+      # Đúng như README hướng dẫn: repo chỉ được đọc, báo cáo ghi ra ngoài bằng tài khoản của người chạy.
+      - name: Analyze the sample repository
+        run: |
+          mkdir try && cd try
+          me="$(id -u):$(id -g)"
+          docker run --rm --user "$me" -v "$PWD:/work" contriblens demo demo
+          docker run --rm --user "$me" -v "$PWD/demo:/repo:ro" -v "$PWD:/work" contriblens \
+            analyze /repo --with-process --out report | tee analyze.log
+          grep -q "Nghi thổi phồng" analyze.log
+          if grep -q "Không chạy git blame" analyze.log; then echo "::error::git blame không chạy trong image"; exit 1; fi
+          test -s report/report.html
 
   process:
     name: Team process
