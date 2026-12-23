@@ -49,6 +49,18 @@ public final class GitRepository implements AutoCloseable {
         return repo.isBare() ? null : repo.getWorkTree().toPath();
     }
 
+    /** Thư mục chứa object git, dùng chung cho mọi worktree của repo. */
+    Path objectsDir() {
+        return ((org.eclipse.jgit.internal.storage.file.ObjectDirectory) repo.getObjectDatabase()).getDirectory()
+                .toPath().toAbsolutePath();
+    }
+
+    /** File ghi các commit bị cắt lịch sử, nếu repo được clone với {@code --depth}. */
+    java.util.Optional<Path> shallowFile() {
+        Path f = objectsDir().resolveSibling("shallow");
+        return java.nio.file.Files.isRegularFile(f) ? java.util.Optional.of(f) : java.util.Optional.empty();
+    }
+
     /** Nhánh được phân tích: tên dễ đọc và commit ở đầu nhánh. */
     public record Target(String name, String commit) {
     }

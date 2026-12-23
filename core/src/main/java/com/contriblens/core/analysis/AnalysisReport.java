@@ -23,7 +23,7 @@ public record AnalysisReport(String algorithmVersion, Weights weights, String re
      * chiều Giao diện, dữ liệu (file dịch, SQL INSERT), dump dữ liệu, di chuyển file, trần viết lại liên tục, xóa code
      * không tính điểm (chiều Dọn dẹp).
      */
-    public static final String ALGORITHM_VERSION = "0.3.0";
+    public static final String ALGORITHM_VERSION = "0.3.1";
 
     public Optional<MemberReport> member(String id) {
         return members.stream().filter(m -> m.id().equals(id)).findFirst();
