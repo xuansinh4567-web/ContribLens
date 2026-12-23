@@ -20,6 +20,7 @@ record CliArgs(Path repo, Path out, Path aliases, List<String> ignore, Instant s
                                                                       (xem contriblens policy --help)
                        contriblens weekly <thư mục repo> [tùy chọn]    bản tin tuần (xem contriblens weekly --help)
                        contriblens ai list | confirm | reject         xác nhận kết luận của AI (xem contriblens ai --help)
+                       contriblens demo [thư mục]                     tạo repo mẫu của một nhóm hư cấu để xem thử
 
             Tùy chọn:
               --branch <nhánh>      nhánh cần phân tích (mặc định: nhánh mặc định của remote,
