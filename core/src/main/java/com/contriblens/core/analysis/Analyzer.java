@@ -183,15 +183,14 @@ public final class Analyzer {
             Map<String, Long> surviving = new HashMap<>();
             boolean blameAvailable = false;
             if (options.blame()) {
-                if (repo.workTree() != null && GitBlame.available()) {
+                if (GitBlame.available()) {
                     blameAvailable = true;
-                    GitBlame blame = new GitBlame(repo.workTree());
                     String head = target.commit();
                     List<GitRepository.TrackedFile> files = repo.filesAt(head);
                     progress.start("git blame", files.size());
                     // Mỗi file một tiến trình git blame, chạy song song; kết quả được cộng theo đúng thứ tự file.
                     ExecutorService blamers = Executors.newFixedThreadPool(THREADS, daemon("contriblens-blame"));
-                    try {
+                    try (GitBlame blame = new GitBlame(repo)) {
                         List<Future<ResultCache.BlameCounts>> blamed = new ArrayList<>();
                         for (GitRepository.TrackedFile f : files) {
                             blamed.add(f.binary() ? null : blamers.submit(() -> blame(blame, head, f, repo, classifier, cache)));
@@ -212,7 +211,7 @@ public final class Analyzer {
                     }
                     t = lap(timings, "git blame", t, progress);
                 } else {
-                    notes.add("Không chạy được git blame (không có git dòng lệnh hoặc repo bare): bỏ qua các chỉ số dựa trên blame.");
+                    notes.add("Không chạy được git blame (không có git dòng lệnh trên PATH): bỏ qua các chỉ số dựa trên blame.");
                 }
             }
 

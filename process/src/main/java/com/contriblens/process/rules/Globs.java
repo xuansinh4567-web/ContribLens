@@ -35,6 +35,6 @@ public final class Globs {
     }
 
     public static boolean any(List<Pattern> globs, String path) {
-        return globs.stream().anyMatch(g -> g.matcher(path).matches());
+        return globs.stream().anyMatch(g -> TeamPatterns.matches(g, path));
     }
 }

@@ -80,7 +80,7 @@ public final class ContentRules {
             Pattern exempt = spec.string("exempt_message_pattern") == null ? null
                     : Pattern.compile(spec.string("exempt_message_pattern"));
             eachChange(ctx, (c, m, s) -> {
-                if (exempt != null && exempt.matcher(c.subject()).find()) {
+                if (exempt != null && TeamPatterns.find(exempt, c.subject())) {
                     return;
                 }
                 sink.opportunity(m, s);

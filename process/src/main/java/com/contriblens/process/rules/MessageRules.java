@@ -144,7 +144,7 @@ public final class MessageRules {
                     return;
                 }
                 sink.opportunity(m, s);
-                if (!issue.matcher(c.message()).find()) {
+                if (!TeamPatterns.find(issue, c.message())) {
                     sink.finding(m, s, c.authoredAt(), "Commit không nhắc tới issue nào", Map.of("subject", c.subject()));
                 }
             });

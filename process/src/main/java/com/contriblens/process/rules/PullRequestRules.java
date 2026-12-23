@@ -245,7 +245,7 @@ public final class PullRequestRules {
                 sink.opportunity(m, s);
                 String text = (p.title() == null ? "" : p.title()) + "\n" + (p.body() == null ? "" : p.body());
                 boolean linked = p.events().stream().anyMatch(e -> "connected".equals(e.type()));
-                if (!linked && !pattern.matcher(text).find()) {
+                if (!linked && !TeamPatterns.find(pattern, text)) {
                     Instant at = p.createdAt();
                     sink.finding(m, s, at, "Pull request #" + p.number() + " không liên kết issue nào",
                             Pulls.evidence(p, "pattern", pattern.pattern()));
