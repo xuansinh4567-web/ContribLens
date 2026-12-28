@@ -1,0 +1,21 @@
+.booking {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+}
+
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.slots button {
+  border: 1px solid #0b7a75;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.error {
+  color: #b42318;
+}

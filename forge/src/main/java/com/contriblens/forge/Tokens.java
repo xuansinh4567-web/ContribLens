@@ -2,6 +2,7 @@ package com.contriblens.forge;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -13,20 +14,21 @@ public final class Tokens {
     }
 
     /**
-     * @param useGhCli được phép hỏi GitHub CLI ({@code gh auth token}) khi không có biến môi trường
+     * @param gh đường dẫn tuyệt đối của GitHub CLI để hỏi {@code gh auth token} khi không có biến môi trường;
+     *           {@code null} nếu không được phép hỏi
      */
-    public static Optional<String> find(Map<String, String> env, boolean useGhCli) {
+    public static Optional<String> find(Map<String, String> env, Path gh) {
         for (String name : new String[]{"GITHUB_TOKEN", "GH_TOKEN"}) {
             String v = env.get(name);
             if (v != null && !v.isBlank()) {
                 return Optional.of(v.strip());
             }
         }
-        if (!useGhCli) {
+        if (gh == null) {
             return Optional.empty();
         }
         try {
-            Process p = new ProcessBuilder("gh", "auth", "token").redirectErrorStream(false).start();
+            Process p = new ProcessBuilder(gh.toString(), "auth", "token").redirectErrorStream(false).start();
             p.getOutputStream().close();
             String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
             if (!p.waitFor(20, TimeUnit.SECONDS)) {

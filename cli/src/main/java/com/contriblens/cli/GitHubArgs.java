@@ -61,7 +61,8 @@ record GitHubArgs(boolean fetch, boolean offline, boolean useGh, Path snapshot, 
         RepoRef ref = (repo != null ? RepoRef.parse(repo) : RepoRef.parseRemote(remote(repoDir)))
                 .orElseThrow(() -> new ProcessCommand.PolicyException("Không xác định được repo GitHub từ remote origin. "
                         + "Dùng --github-repo chủ/tên."));
-        String token = offline ? null : Tokens.find(System.getenv(), useGh).orElse(null);
+        String token = offline ? null : Tokens.find(System.getenv(),
+                useGh ? com.contriblens.core.git.Executables.find("gh").orElse(null) : null).orElse(null);
         if (token == null && !offline) {
             err.println("! Không có token GitHub (GITHUB_TOKEN, GH_TOKEN hoặc --use-gh): chỉ gọi được 60 lần mỗi giờ và "
                     + "không đọc được repo riêng tư.");

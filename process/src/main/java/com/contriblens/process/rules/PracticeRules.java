@@ -251,7 +251,7 @@ public final class PracticeRules {
                 }
                 Subject s = Subject.commit(c.sha());
                 sink.opportunity(m, s);
-                boolean credited = trailer.matcher(c.message()).find()
+                boolean credited = TeamPatterns.find(trailer, c.message())
                         || !AiAgents.inCommit(c.author(), CoAuthors.parse(c.message()), c.message()).isEmpty();
                 if (!credited) {
                     sink.finding(m, s, c.authoredAt(), "Commit sửa cấu hình " + String.join(", ", agents)

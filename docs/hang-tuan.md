@@ -2,6 +2,8 @@
 
 Lệnh `weekly` ghi bản tin một tuần: cờ cần xem lại, đóng góp và mức tuân thủ quy ước của từng người. Mục đích là thấy vấn đề khi nhóm còn kịp sửa, thay vì đợi tới lúc chấm.
 
+![Bản tin tuần của nhóm mẫu: ba cờ cần xem lại và bảng từng thành viên](images/ban-tin.png)
+
 ## Dùng
 
 ```bash

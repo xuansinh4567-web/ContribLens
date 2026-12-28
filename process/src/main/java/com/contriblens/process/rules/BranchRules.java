@@ -58,7 +58,7 @@ public final class BranchRules {
             Pattern p = Pattern.compile(spec.string("pattern"));
             eachNamed(ctx, spec, (b, m, s) -> {
                 sink.opportunity(m, s);
-                if (!p.matcher(b.name()).find()) {
+                if (!TeamPatterns.find(p, b.name())) {
                     sink.finding(m, s, b.first().get().authoredAt(), "Tên nhánh \"" + b.name() + "\" không theo mẫu "
                             + spec.string("pattern"), evidence(b));
                 }

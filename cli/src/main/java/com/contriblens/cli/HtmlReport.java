@@ -49,6 +49,8 @@ final class HtmlReport {
             th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
             th { font-weight:600; color:var(--muted); font-size:13px; }
             td.num, th.num { text-align:right; white-space:nowrap; }
+            td.who { white-space:nowrap; }
+            a { color:var(--accent); }
             th.group { text-align:center; border-bottom:2px solid var(--line); }
             .ours { background:var(--soft); }
             details { border:1px solid var(--line); border-radius:6px; margin:10px 0; padding:10px 14px; }
@@ -133,7 +135,7 @@ final class HtmlReport {
             if (s.bot()) {
                 continue;
             }
-            h.append("<tr><td><a href=\"#m-").append(anchor(s.id())).append("\">").append(esc(s.name())).append("</a></td>")
+            h.append("<tr><td class=\"who\"><a href=\"#m-").append(anchor(s.id())).append("\">").append(esc(s.name())).append("</a></td>")
                     .append(pct(s.commitsPct(), false)).append(pct(s.linesPct(), false)).append(pct(s.blamePct(), false))
                     .append(pct(s.volumePct(), true)).append(pct(s.uiPct(), true)).append(pct(s.survivalPct(), true))
                     .append(pct(s.testsPct(), true)).append(pct(s.docsPct(), true))
